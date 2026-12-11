@@ -9,6 +9,12 @@
 ###   - persistent data as bind mount below /home/sites/SITE_NAME/data
 ###   - app logs as bind mount to /home/sites/SITE_NAME/pub/log/app
 ###   - images from a registry with a fixed tag (APP_TAG), no build on the server
+###   - every permanent service has "restart: unless-stopped", so Docker starts it
+###     after a reboot or crash (no screen/tmux, no cron, no systemd unit)
+###   - only services that serve HTTP themselves get a port and a route in
+###     conf/nginx-routes.conf; workers, scheduler, redis stay internal
+###   - debug tools get "profiles: [debug]" and no restart policy: app.sh up does
+###     not start them, app.sh compose --profile debug up -d <service> does
 ###
 
 services:
@@ -30,5 +36,41 @@ services:
 #    restart: unless-stopped
 #    ports:
 #      - "${HTTP_BIND}:${DOC_PORT}:8080"
+
+### Queue worker (e.g. Laravel Horizon): same image and tag as app, no port.
+### The dashboard /horizon is a route of app. SIGTERM lets running jobs finish.
+#  horizon:
+#    image: ghcr.io/raptus/example-app:${APP_TAG}
+#    command: php artisan horizon
+#    restart: unless-stopped
+#    user: "${SITE_UID}:${SITE_GID}"
+#    env_file:
+#      - path: .env
+#        required: false
+#    volumes:
+#      - /home/sites/SITE_NAME/data/storage:/var/www/html/storage/app
+#      - /home/sites/SITE_NAME/pub/log/app:/var/www/html/storage/logs
+#    stop_signal: SIGTERM
+#    stop_grace_period: 120s
+#    depends_on: [redis]
+
+### Scheduler instead of a cronjob on the host: like horizon, with
+#    command: php artisan schedule:work
+
+#  redis:
+#    image: redis:7-alpine
+#    command: redis-server --appendonly yes
+#    restart: unless-stopped
+#    volumes:
+#      - /home/sites/SITE_NAME/data/redis:/data
+
+### Debug tool, only started on demand
+#  debug:
+#    image: ghcr.io/raptus/example-app:${APP_TAG}
+#    profiles: [debug]
+#    command: sleep infinity
+#    env_file:
+#      - path: .env
+#        required: false
 
 # eof
