@@ -81,7 +81,7 @@ server {
     }
 
     ### Static page when the container is not reachable (stopped, restarting).
-    ### 503 is left to the app, so e.g. Laravel maintenance mode shows its own page.
+    ### 503 is left to the app, so a maintenance page of the app is shown.
     error_page                  502 504 /error-page/50x.html;
     location ^~ /error-page/ {
         internal;

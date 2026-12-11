@@ -284,4 +284,4 @@ Additional files (from `templates/site-container-ssl/`, created once, never over
 
 Proxy headers, timeouts and security headers: `conf/nginx/proxy.conf`. Details are in the comments of the template files.
 
-A database container (e.g. `data/postgres`) needs a dump by the app (cron, output to `data/backups/`); exclude its data directory from the file backup.
+A database container (data in `data/`) needs a dump by the app (cron, output to `data/backups/`); exclude its data directory from the file backup.

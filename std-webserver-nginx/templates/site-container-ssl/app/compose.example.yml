@@ -12,14 +12,14 @@
 ###   - every permanent service has "restart: unless-stopped", so Docker starts it
 ###     after a reboot or crash (no screen/tmux, no cron, no systemd unit)
 ###   - only services that serve HTTP themselves get a port and a route in
-###     conf/nginx-routes.conf; workers, scheduler, redis stay internal
+###     conf/nginx-routes.conf; workers, caches and databases stay internal
 ###   - debug tools get "profiles: [debug]" and no restart policy: app.sh up does
 ###     not start them, app.sh compose --profile debug up -d <service> does
 ###
 
 services:
   app:
-    image: ghcr.io/raptus/example-app:${APP_TAG}
+    image: ghcr.io/example/app:${APP_TAG}
     restart: unless-stopped
     user: "${SITE_UID}:${SITE_GID}"
     env_file:
@@ -28,52 +28,49 @@ services:
     ports:
       - "${HTTP_BIND}:${HTTP_PORT}:8080"
     volumes:
-      - /home/sites/SITE_NAME/data/storage:/var/www/html/storage/app
-      - /home/sites/SITE_NAME/pub/log/app:/var/www/html/storage/logs
+      - /home/sites/SITE_NAME/data/app:/data
+      - /home/sites/SITE_NAME/pub/log/app:/logs
 
+### Second web service under a path, e.g. documentation under /doc/
 #  doc:
-#    image: ghcr.io/raptus/example-app-doc:${APP_TAG}
+#    image: ghcr.io/example/app-doc:${APP_TAG}
 #    restart: unless-stopped
 #    ports:
 #      - "${HTTP_BIND}:${DOC_PORT}:8080"
 
-### Queue worker (e.g. Laravel Horizon): same image and tag as app, no port.
-### The dashboard /horizon is a route of app. SIGTERM lets running jobs finish.
-#  horizon:
-#    image: ghcr.io/raptus/example-app:${APP_TAG}
-#    command: php artisan horizon
+### Background worker (queue, scheduler, ...): same image and tag as app,
+### own command, no port. SIGTERM and the grace period let running jobs finish.
+#  worker:
+#    image: ghcr.io/example/app:${APP_TAG}
+#    command: ["<worker command>"]
 #    restart: unless-stopped
 #    user: "${SITE_UID}:${SITE_GID}"
 #    env_file:
 #      - path: .env
 #        required: false
 #    volumes:
-#      - /home/sites/SITE_NAME/data/storage:/var/www/html/storage/app
-#      - /home/sites/SITE_NAME/pub/log/app:/var/www/html/storage/logs
+#      - /home/sites/SITE_NAME/data/app:/data
+#      - /home/sites/SITE_NAME/pub/log/app:/logs
 #    stop_signal: SIGTERM
 #    stop_grace_period: 120s
-#    depends_on: [redis]
 
-### Scheduler instead of a cronjob on the host: like horizon, with
-#    command: php artisan schedule:work
-
-### One-off migration: app, horizon and scheduler wait for it, so app.sh up
-### migrates automatically. In each dependent service:
+### One-off task before the app starts (e.g. database migration). Services
+### that need it wait for it, so app.sh up runs it on every deploy:
 ###    depends_on:
 ###      migrate:
 ###        condition: service_completed_successfully
 #  migrate:
-#    image: ghcr.io/raptus/example-app:${APP_TAG}
-#    command: php artisan migrate --force
+#    image: ghcr.io/example/app:${APP_TAG}
+#    command: ["<migration command>"]
 #    restart: "no"
 #    env_file:
 #      - path: .env
 #        required: false
 
 ### Database as container: data under data/, no port. A file copy of a running
-### database is no backup: the app brings a dump script (e.g. pg_dump via
-### app.sh compose exec, cron in /etc/cron.d) that writes to data/backups/,
-### and data/postgres is excluded from the file backup of the server.
+### database is no backup: the app brings a dump (e.g. via app.sh compose exec,
+### cron in /etc/cron.d) to data/backups/, and the database directory is
+### excluded from the file backup of the server.
 #  db:
 #    image: postgres:18-alpine
 #    restart: unless-stopped
@@ -81,20 +78,13 @@ services:
 #      - path: .env
 #        required: false
 #    volumes:
-#      - /home/sites/SITE_NAME/data/postgres:/var/lib/postgresql/data
-
-#  redis:
-#    image: redis:7-alpine
-#    command: redis-server --appendonly yes
-#    restart: unless-stopped
-#    volumes:
-#      - /home/sites/SITE_NAME/data/redis:/data
+#      - /home/sites/SITE_NAME/data/db:/var/lib/postgresql/data
 
 ### Debug tool, only started on demand
 #  debug:
-#    image: ghcr.io/raptus/example-app:${APP_TAG}
+#    image: ghcr.io/example/app:${APP_TAG}
 #    profiles: [debug]
-#    command: sleep infinity
+#    command: ["sleep", "infinity"]
 #    env_file:
 #      - path: .env
 #        required: false
