@@ -82,6 +82,9 @@ function deleteSite()
         disableSite $site
     fi
 
+    # stop the containers of a container site
+    test -f /home/sites/$site/app/compose.yml && /home/sites/$site/scripts/app.sh down
+
     # remove FTP account
     ftpusers="`pure-pw list | grep $site | cut -f1`"
     for fu in $ftpusers

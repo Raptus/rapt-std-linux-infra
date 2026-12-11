@@ -175,6 +175,11 @@ EOF
         chown $uid:nginx /home/sites/$site
         $WEB_PATH/scripts/reset-access-rights.sh $site >> $LOGFILE
 
+        if test -d $TEMPLPATH/site-$template
+        then
+            $WEB_PATH/scripts/create-site-files.sh $site $template
+        fi
+
         if test "$template" = "$ADMINTMPL"
         then
             ln -s /home/sites/$site /home/ADMIN-SITE

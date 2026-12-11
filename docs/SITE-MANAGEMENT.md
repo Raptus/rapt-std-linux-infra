@@ -17,6 +17,7 @@ This document covers the complete lifecycle of a hosted site — from creation t
 | `std-ssl` | Standard HTTPS site with PHP |
 | `wordpress-ssl` | WordPress with caching and SEO configs |
 | `zope-ssl` | Reverse proxy for Zope/Plone |
+| `container-ssl` | Reverse proxy for container apps (Docker Compose), see [Container Sites](#container-sites) |
 | `default-admin-site` | Admin interface (only one per server) |
 
 ### What create-site.sh does
@@ -264,3 +265,21 @@ Or directly:
 ```shell
 nginx -t && systemctl reload nginx
 ```
+
+
+## Container Sites
+
+Template `container-ssl`: Nginx in front of containers (Docker Compose) that listen on `127.0.0.1` on the port block of the site. Requires `std-linux-addons/standard-docker.sh` once per server.
+
+```shell
+/root/scripts/rsl/std-webserver-nginx/scripts/create-site.sh <domain> container-ssl
+```
+
+Additional files (from `templates/site-container-ssl/`, created once, never overwritten):
+
+- `app/rsl.env` — project name, image tag, site user, ports (`HTTP_PORT`, `DOC_PORT`)
+- `app/compose.yml`, `app/.env` — compose file and secrets of the app (add them; `.env` overrides `rsl.env`)
+- `conf/nginx-routes.conf` — locations and target ports
+- `scripts/app.sh` — `pull`, `up`, `down`, `restart`, `logs`, `status`, `config`, `compose <args>`
+
+Proxy headers, timeouts and security headers: `conf/nginx/proxy.conf`. Details are in the comments of the template files.

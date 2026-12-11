@@ -53,6 +53,9 @@ Optional settings in `/root/.rslcfg`:
 OUR_IPS=1.2.3.4,5.6.7.8      # Management IPs (comma-separated, used for admin site ACLs)
 ENABLE_FIREWALL=1              # Enable Shorewall firewall
 ABUSEIPDB_KEY=...             # AbuseIPDB API key (optional; used by nginx-traffic-analysis.sh --enrich)
+DOCKER_DATA_ROOT=/services/docker   # Docker data path (optional; standard-docker.sh)
+DOCKER_HTTP_PROXY=http://proxy:3128 # Outgoing proxy for docker pull (optional; standard-docker.sh)
+DOCKER_NO_PROXY=localhost,127.0.0.1 # Hosts without proxy (optional; default as shown)
 ```
 
 ### Step 3: Bootstrap
@@ -98,6 +101,9 @@ This installs PostgreSQL (service disabled by default) and enables the hourly du
 
 # Certbot for Let's Encrypt
 /root/scripts/rsl/std-linux-addons/standard-certbot.sh
+
+# Docker CE for container sites (template container-ssl)
+/root/scripts/rsl/std-linux-addons/standard-docker.sh
 ```
 
 ## Day-to-Day Operations
