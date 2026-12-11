@@ -33,23 +33,57 @@ then
     fi
 fi
 
-### Rotate container logs (stdout/stderr), otherwise they grow without limit
-if ! test -f /etc/docker/daemon.json
-then
-    echo "### Configuring Docker log rotation"
-    mkdir -p /etc/docker
-    cat > /etc/docker/daemon.json <<'EOF'
+### Daemon configuration
+###   - rotate container logs (stdout/stderr), otherwise they grow without limit
+###   - DOCKER_DATA_ROOT (/root/.rslcfg): data path, e.g. on a large volume
+###   - DOCKER_HTTP_PROXY, DOCKER_NO_PROXY (/root/.rslcfg): outgoing proxy for pulls
+DAEMONJSON="/etc/docker/daemon.json"
+NEWJSON="`mktemp`"
 {
-    "log-driver": "json-file",
-    "log-opts": {
-        "max-size": "20m",
-        "max-file": "5"
-    }
-}
-EOF
-else
-    echo "### /etc/docker/daemon.json exists, left unchanged"
+    echo "{"
+    if ! test -z "$DOCKER_DATA_ROOT"
+    then
+        echo "    \"data-root\": \"$DOCKER_DATA_ROOT\","
+    fi
+    if ! test -z "$DOCKER_HTTP_PROXY"
+    then
+        noproxy="${DOCKER_NO_PROXY:-localhost,127.0.0.1}"
+        echo "    \"proxies\": {"
+        echo "        \"http-proxy\": \"$DOCKER_HTTP_PROXY\","
+        echo "        \"https-proxy\": \"$DOCKER_HTTP_PROXY\","
+        echo "        \"no-proxy\": \"$noproxy\""
+        echo "    },"
+    fi
+    echo "    \"log-driver\": \"json-file\","
+    echo "    \"log-opts\": {"
+    echo "        \"max-size\": \"20m\","
+    echo "        \"max-file\": \"5\""
+    echo "    }"
+    echo "}"
+} > "$NEWJSON"
+
+mkdir -p /etc/docker
+if ! test -f "$DAEMONJSON"
+then
+    echo "### Writing $DAEMONJSON"
+    cp "$NEWJSON" "$DAEMONJSON"
+    chmod u=rw,go=r "$DAEMONJSON"
+    if ! test -z "$DOCKER_DATA_ROOT"
+    then
+        mkdir -p "$DOCKER_DATA_ROOT"
+        chmod u=rwx,g=x,o= "$DOCKER_DATA_ROOT"
+    fi
+elif ! cmp -s "$NEWJSON" "$DAEMONJSON"
+then
+    cp "$NEWJSON" "$DAEMONJSON.rsl-new"
+    echo ""
+    echo "WARNING: $DAEMONJSON exists with other content and was left unchanged."
+    echo "         Desired content: $DAEMONJSON.rsl-new"
+    echo "         Merge it manually and restart Docker (stops running containers)."
+    echo "         A new data-root does not move existing images and volumes."
+    echo ""
 fi
+rm -f "$NEWJSON"
 
 ### Containers need IP forwarding for outgoing connections (APIs, mail, external DB).
 ### RSL sets net.ipv4.ip_forward = 0 in rsl-defaults.conf. This file is read after
