@@ -82,6 +82,13 @@ function deleteSite()
         disableSite $site
     fi
 
+    # stop and remove the containers of a container site (images stay)
+    if test -x /home/sites/$site/scripts/app.sh && test -f /home/sites/$site/app/compose.yml
+    then
+        echo "Removing containers of $site"
+        /home/sites/$site/scripts/app.sh down
+    fi
+
     # remove FTP account
     ftpusers="`pure-pw list | grep $site | cut -f1`"
     for fu in $ftpusers
@@ -120,6 +127,12 @@ function archiveSite()
     archf="/home/archived/$site-$tstamp.tar.gz"
     olddir="`pwd`"
     cd /home/sites
+
+    # stop the containers first, so that data/ is archived in a consistent state
+    if test -x /home/sites/$site/scripts/app.sh && test -f /home/sites/$site/app/compose.yml
+    then
+        /home/sites/$site/scripts/app.sh down
+    fi
 
     echo -n "Archiving $sites to tarball $archf ... "
     tar cpfz /home/archived/$site-$tstamp.tar.gz $site

@@ -1,0 +1,98 @@
+###
+### Nginx container site with SSL
+###
+### Reverse proxy in front of one or more containers (Docker Compose) that
+### bind to 127.0.0.1 on the port block of this site (see conf/ports.txt).
+###
+### Files of this site:
+###   conf/nginx-routes.conf   locations and target ports (created once, edit freely)
+###   conf/nginx/proxy.conf    proxy headers, timeouts, security headers (managed by RSL)
+###   app/compose.yml, .env    the container app (see app/compose.example.yml)
+###   scripts/app.sh           pull, up, down, restart, logs, status
+###
+
+### Redirect alias domains
+server {
+    ### WAF protection (managed by manage-site.sh waf-enable / waf-disable)
+    include                     /home/sites/SITE_NAME/conf/nginx/waf.conf;
+
+    server_name                 *.SITE_NAME;
+
+    ### Use this for multiple alias domains
+#    include                     /home/sites/SITE_NAME/conf/nginx-domain-aliases.conf;
+
+    ssl_certificate             /home/sites/SITE_NAME/ssl/package.pem;
+    ssl_certificate_key         /home/sites/SITE_NAME/ssl/private.key;
+    listen                      *:80;
+    listen                      *:443 ssl;
+    http2                       on;
+    error_log                   /home/sites/SITE_NAME/pub/log/nginx-error.log warn;
+    return                      301 https://SITE_NAME$request_uri;
+}
+
+### Redirect all non-encrypted to encrypted
+server {
+    ### WAF protection (managed by manage-site.sh waf-enable / waf-disable)
+    include                     /home/sites/SITE_NAME/conf/nginx/waf.conf;
+
+    server_name                 SITE_NAME;
+    listen                      *:80;
+    error_log                   /home/sites/SITE_NAME/pub/log/nginx-error.log warn;
+    return                      301 https://SITE_NAME$request_uri;
+}
+
+### Server block (aka. virtualhost)
+server {
+    ### WAF protection (managed by manage-site.sh waf-enable / waf-disable)
+    include                     /home/sites/SITE_NAME/conf/nginx/waf.conf;
+
+    server_name                 SITE_NAME;
+    listen                      *:443 ssl;
+    http2                       on;
+
+    ### Uncomment to enable access logging
+#    access_log                  /home/sites/SITE_NAME/pub/log/nginx-access.log;
+    error_log                   /home/sites/SITE_NAME/pub/log/nginx-error.log warn;
+    root                        /home/sites/SITE_NAME/pub/httpdocs;
+
+    ssl_certificate             /home/sites/SITE_NAME/ssl/package.pem;
+    ssl_certificate_key         /home/sites/SITE_NAME/ssl/private.key;
+
+    ### Proxy headers, timeouts and security headers for all locations
+    include                     /home/sites/SITE_NAME/conf/nginx/proxy.conf;
+
+    ### Routes to the containers (location / and further paths)
+    include                     /home/sites/SITE_NAME/conf/nginx-routes.conf;
+
+    ### External file for SEO rewrites
+    include                     /home/sites/SITE_NAME/conf/nginx-rewrites.conf;
+
+    ### Prevent access to any files starting with a dot, like .env or .git.
+    ### 404 instead of 403, because forbidden errors allow attackers potential
+    ### insight into your server's layout and contents.
+    location ~ /\. {
+        log_not_found           off;
+        return                  404;
+    }
+
+    ### Make CertBot work with webroot manual authentication with ACME challenge
+    location ^~ /.well-known/acme-challenge/ {
+        try_files               $uri $uri/ =404;
+    }
+
+    ### Static page when the container is not reachable (stopped, restarting).
+    ### 503 is left to the app, so e.g. Laravel maintenance mode shows its own page.
+    error_page                  502 504 /error-page/50x.html;
+    location ^~ /error-page/ {
+        internal;
+        root                    /home/sites/SITE_NAME/pub;
+    }
+
+    ### Uncomment to enable maintenance mode
+#    if ($not-our-ips) {
+#        return                  503;
+#    }
+
+}
+
+# eof
