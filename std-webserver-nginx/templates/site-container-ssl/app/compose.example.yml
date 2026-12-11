@@ -57,6 +57,32 @@ services:
 ### Scheduler instead of a cronjob on the host: like horizon, with
 #    command: php artisan schedule:work
 
+### One-off migration: app, horizon and scheduler wait for it, so app.sh up
+### migrates automatically. In each dependent service:
+###    depends_on:
+###      migrate:
+###        condition: service_completed_successfully
+#  migrate:
+#    image: ghcr.io/raptus/example-app:${APP_TAG}
+#    command: php artisan migrate --force
+#    restart: "no"
+#    env_file:
+#      - path: .env
+#        required: false
+
+### Database as container: data under data/, no port. A file copy of a running
+### database is no backup: the app brings a dump script (e.g. pg_dump via
+### app.sh compose exec, cron in /etc/cron.d) that writes to data/backups/,
+### and data/postgres is excluded from the file backup of the server.
+#  db:
+#    image: postgres:18-alpine
+#    restart: unless-stopped
+#    env_file:
+#      - path: .env
+#        required: false
+#    volumes:
+#      - /home/sites/SITE_NAME/data/postgres:/var/lib/postgresql/data
+
 #  redis:
 #    image: redis:7-alpine
 #    command: redis-server --appendonly yes
