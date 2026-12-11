@@ -98,7 +98,12 @@ This installs PostgreSQL (service disabled by default) and enables the hourly du
 
 # Certbot for Let's Encrypt
 /root/scripts/rsl/std-linux-addons/standard-certbot.sh
+
+# Docker CE for container sites (template container-ssl)
+/root/scripts/rsl/std-linux-addons/standard-docker.sh
 ```
+
+Container apps run as sites of the webserver module with the template `container-ssl`, see [SITE-MANAGEMENT.md](SITE-MANAGEMENT.md#container-sites).
 
 ## Day-to-Day Operations
 
