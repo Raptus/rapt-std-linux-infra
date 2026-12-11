@@ -102,15 +102,20 @@ docker --version
 docker compose version
 
 ### Shorewall: Docker manages its own iptables rules. A restart of Shorewall
-### removes them unless Shorewall is configured for Docker. This is not done
-### automatically, see docs/SITE-MANAGEMENT.md (Container Sites).
+### removes them unless Shorewall is configured for Docker. This affects the
+### whole server and is therefore not done automatically:
+###   - DOCKER=Yes in /etc/shorewall/shorewall.conf (Shorewall 5.0.6 or newer)
+###   - a zone for the containers (e.g. dock) with docker0 and the Compose
+###     bridges (br-...) in interfaces, policy "dock all ACCEPT"; the RSL
+###     policy "all all DROP" blocks the containers otherwise
+###   - https://shorewall.org/Docker.html
 if systemctl is-active --quiet shorewall.service
 then
     echo ""
     echo "WARNING: Shorewall is active on this host."
     echo "         A restart of Shorewall removes the network rules of Docker and"
     echo "         breaks the containers. Configure Shorewall for Docker manually,"
-    echo "         see docs/SITE-MANAGEMENT.md, section Container Sites."
+    echo "         see the comments in $ADN_PATH/standard-docker.sh"
     echo ""
 fi
 

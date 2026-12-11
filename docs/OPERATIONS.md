@@ -106,8 +106,6 @@ This installs PostgreSQL (service disabled by default) and enables the hourly du
 /root/scripts/rsl/std-linux-addons/standard-docker.sh
 ```
 
-Container apps run as sites of the webserver module with the template `container-ssl`, see [SITE-MANAGEMENT.md](SITE-MANAGEMENT.md#container-sites).
-
 ## Day-to-Day Operations
 
 All scripts are located at `/root/scripts/rsl/`. The examples below use the webserver module. For the proxy module, replace `std-webserver-nginx` with `std-upstream-proxy-nginx`.

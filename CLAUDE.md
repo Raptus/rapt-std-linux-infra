@@ -16,7 +16,7 @@ The repo is deployed to `/root/scripts/rsl` on target servers via `kickstart-sta
 2. **Application layer** (choose one):
    - `std-webserver-nginx/standard-webserver.sh` — LEMP stack (Nginx + PHP + MariaDB + Memcached). PostgreSQL is **not** installed here; install it on request via `std-webserver-nginx/util/install-postgresql.sh`.
    - `std-upstream-proxy-nginx/standard-webproxy.sh` — reverse proxy only (Nginx + Memcached, no PHP/DB)
-3. **Optional addons** (`std-linux-addons/`): Pure-FTPd, Certbot/Let's Encrypt, Docker CE (for container sites: template `container-ssl` in `std-webserver-nginx`, app under `/home/sites/{domain}/app`, see `docs/SITE-MANAGEMENT.md`)
+3. **Optional addons** (`std-linux-addons/`): Pure-FTPd, Certbot/Let's Encrypt
 
 ### Module Layout
 

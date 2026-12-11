@@ -183,19 +183,6 @@ sed "s/PHPFPM_PORT/$PORT/g" $CONF.IN.1 > $CONF
 rm -f $CONF.IN.*
 ```
 
-### Template companion directories (webserver module)
-
-`create-site.sh <domain> <template>` picks up two kinds of directories next to `nginx-site-<template>.template`:
-
-| Directory | Target | Behaviour |
-|-----------|--------|-----------|
-| `nginx-site-<template>-<name>/*.conf` | `conf/<name>/` | rewritten on every run, only `SITE_NAME` is replaced |
-| `nginx-site-<template>-site/` | site root, same relative paths | created only if missing, never overwritten |
-
-Placeholders in the `-site` directory: `SITE_NAME`, `SITE_SLUG` (domain with `-` instead of `.`), `UID_NAME`, `UID_NUMBER`, `GID_NUMBER` (group `nginx`), `SITE_PORT_0` … `SITE_PORT_9` (port block of the site). Executable files stay executable. An `app/` directory is set to root only after `reset-access-rights.sh`, because it holds secrets.
-
-The template `container-ssl` uses both: `-nginx/` for the proxy settings managed by RSL, `-site/` for `app/`, `scripts/app.sh`, `conf/nginx-routes.conf` and the error page.
-
 ## Version Handling
 
 The variable `$ROCKY_MAJOR` (set in `common.inc`) contains the major OS version (e.g. `"9"` or `"10"`). Use it for:

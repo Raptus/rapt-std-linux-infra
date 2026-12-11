@@ -10,49 +10,6 @@ PORTFILE="/var/rsl/state/last-port-offset"
 PORT=""
 SSL_CERT_HOSTNAME="`hostname`"
 
-# Copies the files of a template's site directory (templates/nginx-site-<template>-site/)
-# into the site root. Existing files are never overwritten.
-# Placeholders: SITE_NAME, SITE_SLUG, UID_NAME, UID_NUMBER, GID_NUMBER, SITE_PORT_0..SITE_PORT_9
-function copySiteFiles()
-{
-        srcdir=$1
-        site=$2
-        uid=$3
-        portbase=$4
-        sitedir="/home/sites/$site"
-        slug="`echo $site | tr '.' '-'`"
-        uidnum="`id -u $uid`"
-        gidnum="`getent group nginx | cut -d: -f3`"
-
-        portexpr=""
-        for n in 0 1 2 3 4 5 6 7 8 9
-        do
-            portexpr="$portexpr -e s/SITE_PORT_$n/$((portbase+n))/g"
-        done
-
-        for src in `cd "$srcdir" && find . -type f | sed 's|^\./||'`
-        do
-            dst="$sitedir/$src"
-            if test -e "$dst"
-            then
-                continue
-            fi
-            mkdir -p "`dirname $dst`"
-            sed -e "s/SITE_NAME/$site/g" \
-                -e "s/SITE_SLUG/$slug/g" \
-                -e "s/UID_NAME/$uid/g" \
-                -e "s/UID_NUMBER/$uidnum/g" \
-                -e "s/GID_NUMBER/$gidnum/g" \
-                $portexpr \
-                "$srcdir/$src" > "$dst"
-            if test -x "$srcdir/$src"
-            then
-                chmod +x "$dst"
-            fi
-            echo "Created $dst"
-        done
-}
-
 function updateConfig()
 {
         site=$1
@@ -126,18 +83,13 @@ function updateConfig()
             then
                 d="$(basename -- $DIR)"
                 d="${d/nginx-site-$2-/}"
-                # The site directory is handled by copySiteFiles
-                if test "$d" = "site"
-                then
-                    continue
-                fi
                 if ! test -d $CONFDIR/$d
                 then
                     mkdir $CONFDIR/$d
                 fi
                 for FILE in $DIR/*.conf
                 do
-                    if test -f "$FILE"
+                    if ! test "$FILE" == "*.conf"
                     then
                         f="$(basename -- $FILE)"
                         sed "s/SITE_NAME/$site/g" "$FILE" > "$CONFDIR/$d/$f"
@@ -145,19 +97,6 @@ function updateConfig()
                 done
             fi
         done
-
-        SITE_FILES="$TEMPLPATH/nginx-site-$2-site"
-        if test -d "$SITE_FILES"
-        then
-            # First port of the block reserved for this site, also on re-runs
-            portbase="`sed -r -n 's/.*\(([0-9]+):[0-9]+\).*/\1/p' $CONFDIR/ports.txt`"
-            if test -z "$portbase"
-            then
-                echo "Cannot read the port block from $CONFDIR/ports.txt" >>/dev/stderr
-                exit 1
-            fi
-            copySiteFiles "$SITE_FILES" "$site" "$uid" "$portbase"
-        fi
 
         if ! test -f $CONFDIR/nginx-rewrites.conf
         then
@@ -236,27 +175,14 @@ EOF
         chown $uid:nginx /home/sites/$site
         $WEB_PATH/scripts/reset-access-rights.sh $site >> $LOGFILE
 
-        # Container app: compose.yml and .env hold secrets, root only
-        if test -d /home/sites/$site/app
+        if test -d $TEMPLPATH/site-$template
         then
-            chown -R root:root /home/sites/$site/app
-            chmod u=rwx,go= /home/sites/$site/app
-            find /home/sites/$site/app -type f -exec chmod u=rw,go= {} \;
+            $WEB_PATH/scripts/create-site-files.sh $site $template
         fi
 
         if test "$template" = "$ADMINTMPL"
         then
             ln -s /home/sites/$site /home/ADMIN-SITE
-        elif test -f /home/sites/$site/scripts/app.sh
-        then
-            echo
-            echo "ATTENTION"
-            echo "1. Put the compose file of the app to /home/sites/$site/app/compose.yml"
-            echo "   and the secrets of the app to app/.env (ports and site user: app/rsl.env)"
-            echo "2. Check the routes in /home/sites/$site/conf/nginx-routes.conf"
-            echo "3. Start the containers: /home/sites/$site/scripts/app.sh up"
-            echo "4. Activate the site: $WEB_PATH/scripts/manage-site.sh $site site-enable"
-            echo
         else
             echo
             echo "ATTENTION"
