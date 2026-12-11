@@ -4,7 +4,8 @@
 ### Copy to compose.yml and adapt it, or replace it with the compose file of the app.
 ### Rules for RSL container sites:
 ###   - publish ports on 127.0.0.1 only, nginx is the only entry from outside
-###   - use the ports from .env (port block of this site)
+###   - use the ports from rsl.env (port block of this site)
+###   - secrets of the app in .env next to this file, not in rsl.env
 ###   - persistent data as bind mount below /home/sites/SITE_NAME/data
 ###   - app logs as bind mount to /home/sites/SITE_NAME/pub/log/app
 ###   - images from a registry with a fixed tag (APP_TAG), no build on the server
@@ -15,9 +16,11 @@ services:
     image: ghcr.io/raptus/example-app:${APP_TAG}
     restart: unless-stopped
     user: "${SITE_UID}:${SITE_GID}"
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     ports:
-      - "127.0.0.1:${HTTP_PORT}:8080"
+      - "${HTTP_BIND}:${HTTP_PORT}:8080"
     volumes:
       - /home/sites/SITE_NAME/data/storage:/var/www/html/storage/app
       - /home/sites/SITE_NAME/pub/log/app:/var/www/html/storage/logs
@@ -26,6 +29,6 @@ services:
 #    image: ghcr.io/raptus/example-app-doc:${APP_TAG}
 #    restart: unless-stopped
 #    ports:
-#      - "127.0.0.1:${DOC_PORT}:8080"
+#      - "${HTTP_BIND}:${DOC_PORT}:8080"
 
 # eof

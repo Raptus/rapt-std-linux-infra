@@ -277,7 +277,17 @@ The template `container-ssl` puts Nginx in front of a container app (Docker Comp
 docker login ghcr.io -u <github-user>     # password: token with read:packages, stored for root
 ```
 
-`standard-docker.sh` installs Docker CE with the Compose plugin from the official repository, limits the container logs (`/etc/docker/daemon.json`: json-file, 5 × 20 MB per container, only written if the file does not exist yet), and enables IP forwarding in `/etc/sysctl.d/rsl-docker.conf`. That file overrides `net.ipv4.ip_forward = 0` from `rsl-defaults.conf`; containers need forwarding for outgoing connections. Conflicting packages (podman, runc, old docker packages) are removed on the first installation.
+`standard-docker.sh` installs Docker CE with the Compose plugin from the official repository, writes `/etc/docker/daemon.json` (container logs limited to 5 × 20 MB per container, optional data path and outgoing proxy, see below), and enables IP forwarding in `/etc/sysctl.d/rsl-docker.conf`. That file overrides `net.ipv4.ip_forward = 0` from `rsl-defaults.conf`; containers need forwarding for outgoing connections. Conflicting packages (podman, runc, old docker packages) are removed on the first installation.
+
+Optional settings in `/root/.rslcfg`, set them before running the script:
+
+```
+DOCKER_DATA_ROOT=/services/docker          # data path of Docker (images, containers, volumes), default /var/lib/docker
+DOCKER_HTTP_PROXY=http://proxy.example:3128   # outgoing proxy for the Docker daemon (docker pull)
+DOCKER_NO_PROXY=localhost,127.0.0.1           # hosts without proxy, default localhost,127.0.0.1
+```
+
+`DOCKER_DATA_ROOT` belongs on a large volume, the system volume is often small. `DOCKER_HTTP_PROXY` is needed where the server reaches the internet only through a proxy; it is used for HTTP and HTTPS and applies to the daemon only (pulls), not to the containers. The script writes `daemon.json` only if it does not exist yet. If it exists with other content, the script leaves it untouched, writes the desired content to `daemon.json.rsl-new` and prints a warning; merge it manually and restart Docker. Existing data is not moved to a new data path.
 
 ### Create a container site
 
@@ -290,7 +300,8 @@ In addition to the usual site structure (see [What create-site.sh does](#what-cr
 ```
 /home/sites/<domain>/
 ├── app/                      root only (mode 700), holds secrets
-│   ├── .env                  project name, image tag, site user, ports
+│   ├── rsl.env               project name, image tag, site user, ports (from RSL)
+│   ├── .env                  secrets of the app (added by you, overrides rsl.env)
 │   └── compose.example.yml   example, copy to compose.yml
 ├── conf/
 │   ├── nginx-routes.conf     locations and target ports (created once, edit freely)
@@ -306,16 +317,17 @@ In addition to the usual site structure (see [What create-site.sh does](#what-cr
 
 `data/` and `pub/log/app/` are created by `scripts/app.sh` before the containers start, owned by the site user.
 
-Files from `templates/nginx-site-container-ssl-site/` are only created if they do not exist. Running `create-site.sh` again never overwrites `app/.env`, `compose.yml` or `conf/nginx-routes.conf`. The files in `conf/nginx/` are rewritten on every run; site specific changes belong in `conf/nginx-routes.conf`.
+Files from `templates/nginx-site-container-ssl-site/` are only created if they do not exist. Running `create-site.sh` again never overwrites `app/rsl.env`, `app/.env`, `compose.yml` or `conf/nginx-routes.conf`. The files in `conf/nginx/` are rewritten on every run; site specific changes belong in `conf/nginx-routes.conf`.
 
 ### Ports
 
-Every site has a block of 10 ports (`conf/ports.txt`, e.g. 10020–10029). `app/.env` maps them for the compose file:
+Every site has a block of 10 ports (`conf/ports.txt`, e.g. 10020–10029). `app/rsl.env` maps them for the compose file:
 
 | Variable | Port | Default use |
 |----------|------|-------------|
 | `HTTP_PORT` | first port of the block | main app, target of `location /` |
 | `DOC_PORT` | second port | e.g. documentation under `/doc/` |
+| `HTTP_BIND` | `127.0.0.1` | bind address for the published ports |
 | (free) | third to tenth port | further containers |
 
 Publish ports on `127.0.0.1` only, e.g. `"127.0.0.1:${HTTP_PORT}:8080"`. A port on `0.0.0.0` would be reachable from outside and bypass Nginx.
@@ -324,6 +336,7 @@ Publish ports on `127.0.0.1` only, e.g. `"127.0.0.1:${HTTP_PORT}:8080"`. A port 
 
 1. Put the compose file of the app to `app/compose.yml` (see `compose.example.yml`) and add the secrets of the app to `app/.env`.
 2. Check `conf/nginx-routes.conf`. `location /` points to `HTTP_PORT`; examples for a second path (`/doc/`), WebSockets and IP restriction are included as comments.
+   For a container under a path, `proxy_pass http://127.0.0.1:<port>;` (no trailing slash) passes the full path including the prefix, e.g. `/doc/guide`. This is the default in the example and fits containers that know their base path. With a trailing slash (`http://127.0.0.1:<port>/`) Nginx strips the prefix and the container receives `/guide`. A container that expects the prefix but gets it stripped redirects in a loop.
 3. Start the containers: `/home/sites/<domain>/scripts/app.sh up`
 4. Activate the site: `manage-site.sh <domain> site-enable`
 5. Certificate: Let's Encrypt or own certificate, see [SSL Certificates](#ssl-certificates).
@@ -341,7 +354,11 @@ Publish ports on `127.0.0.1` only, e.g. `"127.0.0.1:${HTTP_PORT}:8080"`. A port 
 | `config` | resolved compose configuration |
 | `compose <args>` | any `docker compose` command for this app |
 
-Deploy: set `APP_TAG` in `app/.env` to the new tag, then `app.sh up`. Rollback: set the previous tag, `app.sh up`.
+### Environment files
+
+`app.sh` passes `app/rsl.env` and then `app/.env` (if present) to Docker Compose. Values in `.env` override `rsl.env`. RSL writes `rsl.env` once and never touches the `.env` of the app, so secrets stay under the control of the app. Run Compose commands through `app.sh` (e.g. `app.sh compose ps`); a plain `docker compose` in `app/` only reads `.env` and misses the RSL values.
+
+Deploy: set `APP_TAG` in `app/rsl.env` (or `app/.env`) to the new tag, then `app.sh up`. Rollback: set the previous tag, `app.sh up`.
 
 `manage-site.sh <domain> site-delete` and `site-archive` stop the containers (`app.sh down`) before the site is removed or archived. Images and Docker volumes are not removed.
 

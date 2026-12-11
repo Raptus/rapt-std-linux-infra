@@ -252,7 +252,7 @@ EOF
             echo
             echo "ATTENTION"
             echo "1. Put the compose file of the app to /home/sites/$site/app/compose.yml"
-            echo "   (see compose.example.yml, ports and site user are in app/.env)"
+            echo "   and the secrets of the app to app/.env (ports and site user: app/rsl.env)"
             echo "2. Check the routes in /home/sites/$site/conf/nginx-routes.conf"
             echo "3. Start the containers: /home/sites/$site/scripts/app.sh up"
             echo "4. Activate the site: $WEB_PATH/scripts/manage-site.sh $site site-enable"

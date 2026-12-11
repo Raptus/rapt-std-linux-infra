@@ -35,6 +35,12 @@ function prepare()
         exit 2
     fi
 
+    if ! test -f "$APPDIR/rsl.env"
+    then
+        echo "Cannot find $APPDIR/rsl.env (created by create-site.sh)" >>/dev/stderr
+        exit 3
+    fi
+
     if ! test -f "$APPDIR/compose.yml"
     then
         echo "Cannot find $APPDIR/compose.yml" >>/dev/stderr
@@ -57,7 +63,13 @@ function prepare()
 
 function compose()
 {
-    docker compose --project-directory "$APPDIR" -f "$APPDIR/compose.yml" "$@"
+    # rsl.env first, the app's own .env overrides it
+    envfiles="--env-file $APPDIR/rsl.env"
+    if test -f "$APPDIR/.env"
+    then
+        envfiles="$envfiles --env-file $APPDIR/.env"
+    fi
+    docker compose --project-directory "$APPDIR" -f "$APPDIR/compose.yml" $envfiles "$@"
 }
 
 if test -z "$1"
