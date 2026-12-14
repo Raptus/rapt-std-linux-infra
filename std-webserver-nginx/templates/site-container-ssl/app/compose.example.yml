@@ -78,7 +78,7 @@ services:
 #      - path: .env
 #        required: false
 #    volumes:
-#      - /home/sites/SITE_NAME/data/db:/var/lib/postgresql/data
+#      - /home/sites/SITE_NAME/data/db:/var/lib/postgresql
 
 ### Debug tool, only started on demand
 #  debug:
