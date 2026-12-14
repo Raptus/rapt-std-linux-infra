@@ -1,0 +1,92 @@
+###
+### Example compose file for SITE_NAME
+###
+### Copy to compose.yml and adapt it, or replace it with the compose file of the app.
+### Rules for RSL container sites:
+###   - publish ports on 127.0.0.1 only, nginx is the only entry from outside
+###   - use the ports from rsl.env (port block of this site)
+###   - secrets of the app in .env next to this file, not in rsl.env
+###   - persistent data as bind mount below /home/sites/SITE_NAME/data
+###   - app logs as bind mount to /home/sites/SITE_NAME/pub/log/app
+###   - images from a registry with a fixed tag (APP_TAG), no build on the server
+###   - every permanent service has "restart: unless-stopped", so Docker starts it
+###     after a reboot or crash (no screen/tmux, no cron, no systemd unit)
+###   - only services that serve HTTP themselves get a port and a route in
+###     conf/nginx-routes.conf; workers, caches and databases stay internal
+###   - debug tools get "profiles: [debug]" and no restart policy: app.sh up does
+###     not start them, app.sh compose --profile debug up -d <service> does
+###
+
+services:
+  app:
+    image: ghcr.io/example/app:${APP_TAG}
+    restart: unless-stopped
+    user: "${SITE_UID}:${SITE_GID}"
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${HTTP_BIND}:${HTTP_PORT}:8080"
+    volumes:
+      - /home/sites/SITE_NAME/data/app:/data
+      - /home/sites/SITE_NAME/pub/log/app:/logs
+
+### Second web service under a path, e.g. documentation under /doc/
+#  doc:
+#    image: ghcr.io/example/app-doc:${APP_TAG}
+#    restart: unless-stopped
+#    ports:
+#      - "${HTTP_BIND}:${DOC_PORT}:8080"
+
+### Background worker (queue, scheduler, ...): same image and tag as app,
+### own command, no port. SIGTERM and the grace period let running jobs finish.
+#  worker:
+#    image: ghcr.io/example/app:${APP_TAG}
+#    command: ["<worker command>"]
+#    restart: unless-stopped
+#    user: "${SITE_UID}:${SITE_GID}"
+#    env_file:
+#      - path: .env
+#        required: false
+#    volumes:
+#      - /home/sites/SITE_NAME/data/app:/data
+#      - /home/sites/SITE_NAME/pub/log/app:/logs
+#    stop_signal: SIGTERM
+#    stop_grace_period: 120s
+
+### One-off task before the app starts (e.g. database migration). Services
+### that need it wait for it, so app.sh up runs it on every deploy:
+###    depends_on:
+###      migrate:
+###        condition: service_completed_successfully
+#  migrate:
+#    image: ghcr.io/example/app:${APP_TAG}
+#    command: ["<migration command>"]
+#    restart: "no"
+#    env_file:
+#      - path: .env
+#        required: false
+
+### Database as container: data under data/, no port. A file copy of a running
+### database is no backup: the app brings a dump (e.g. via app.sh compose exec,
+### cron in /etc/cron.d) to data/backups/, and the database directory is
+### excluded from the file backup of the server.
+#  db:
+#    image: postgres:18-alpine
+#    restart: unless-stopped
+#    env_file:
+#      - path: .env
+#        required: false
+#    volumes:
+#      - /home/sites/SITE_NAME/data/db:/var/lib/postgresql
+
+### Debug tool, only started on demand
+#  debug:
+#    image: ghcr.io/example/app:${APP_TAG}
+#    profiles: [debug]
+#    command: ["sleep", "infinity"]
+#    env_file:
+#      - path: .env
+#        required: false
+
+# eof

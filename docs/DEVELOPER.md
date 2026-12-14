@@ -143,6 +143,7 @@ std-linux (STAGE 1, required)
      └──► std-linux-addons (OPTIONAL, after stage 2)
               standard-certbot.sh   (Let's Encrypt)
               standard-pureftp.sh   (FTP server)
+              standard-docker.sh    (Docker CE for container sites)
 ```
 
 **Every module depends on std-linux being completed first.** The stage 2 scripts call `checkBootstrapped` which verifies the lockfile from stage 1. Stage 2 scripts also call `checkLockFile` on themselves — they can only run once.

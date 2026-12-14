@@ -31,7 +31,7 @@ bash <(curl -s https://raw.githubusercontent.com/Raptus/raptus-std-linux/master/
 | `std-linux` | Base system: security, SSH, mail, monitoring, tuning |
 | `std-webserver-nginx` | Nginx + PHP-FPM + MariaDB + Memcached (PostgreSQL optional, on request) |
 | `std-upstream-proxy-nginx` | Nginx reverse proxy + Memcached |
-| `std-linux-addons` | Optional: Pure-FTPd, Certbot/Let's Encrypt |
+| `std-linux-addons` | Optional: Pure-FTPd, Certbot/Let's Encrypt, Docker (container sites) |
 
 ## Documentation
 
