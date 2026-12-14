@@ -59,8 +59,24 @@ function disableSite()
         rm -f /etc/nginx/sites-enabled/$site.conf
         systemctl reload nginx.service
         $WEB_PATH/scripts/update-static.sh
-        disablePHP $site
+        if ! test "`systemctl is-active php-fpm_$site.service`" = "inactive"
+        then
+            disablePHP $site
+        fi
         echo "Nginx configuration for $site enabled"
+    fi
+}
+
+function stopContainers()
+{
+    site=$1
+    if test -f /home/sites/$site/app/compose.yml
+    then
+        if ! /home/sites/$site/scripts/app.sh down
+        then
+            echo "Stopping the containers of $site failed. Aborting." >>/dev/stderr
+            exit 1
+        fi
     fi
 }
 
@@ -77,13 +93,13 @@ function deleteSite()
     fi
     echo
 
+    # stop the containers of a container site, abort on failure
+    stopContainers $site
+
     if test -L /etc/nginx/sites-enabled/$site.conf
     then
         disableSite $site
     fi
-
-    # stop the containers of a container site
-    test -f /home/sites/$site/app/compose.yml && /home/sites/$site/scripts/app.sh down
 
     # remove FTP account
     ftpusers="`pure-pw list | grep $site | cut -f1`"
@@ -123,6 +139,9 @@ function archiveSite()
     archf="/home/archived/$site-$tstamp.tar.gz"
     olddir="`pwd`"
     cd /home/sites
+
+    # stop the containers first, so the copy of data/ is consistent
+    stopContainers $site
 
     echo -n "Archiving $sites to tarball $archf ... "
     tar cpfz /home/archived/$site-$tstamp.tar.gz $site
