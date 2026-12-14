@@ -25,8 +25,17 @@ function resetSiteRights()
     uid="`stat -c %U /home/sites/$site`"
 
     # Policy: owner is php and has write access, webserver is read only
-    chown -R $uid:nginx /home/sites/$site
-    setChmod /home/sites/$site "u=+rw,g=+r,o=" "u=+rwx,g=+rx,o="
+    # Not recursive into app/ (root only, see below) and data/ (owned by the containers)
+    chown $uid:nginx /home/sites/$site
+    find /home/sites/$site -mindepth 1 -maxdepth 1 ! -name app ! -name data -exec chown -R $uid:nginx {} \;
+    find /home/sites/$site \( -path /home/sites/$site/app -o -path /home/sites/$site/data \) -prune \
+        -o -type f -exec chmod "u=+rw,g=+r,o=" {} \; \
+        -o -type d -exec chmod "u=+rwx,g=+rx,o=" {} \;
+    if test -d "/home/sites/$site/data"
+    then
+        chown $uid:nginx "/home/sites/$site/data"
+        chmod "u=+rwx,g=+rx,o=" "/home/sites/$site/data"
+    fi
 
     # Give write access to php and webserver (only needed parts)
     setChmod /home/sites/$site/cache "ug=+rw,o=+r" "ug=+rwx,o=+rx"
@@ -50,6 +59,13 @@ function resetSiteRights()
 
     # Restrict read access on ssh keys
     setChmod /home/sites/$site/.ssh "u=rw,go=" "u=rwx,go="
+
+    # Container app: compose file and env files hold secrets, root only
+    if test -d "/home/sites/$site/app"
+    then
+        chown -R root:root "/home/sites/$site/app"
+        setChmod "/home/sites/$site/app" "u=rw,go=" "u=rwx,go="
+    fi
 
     echo "done"
 }
