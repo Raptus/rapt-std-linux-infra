@@ -51,6 +51,7 @@ echo "ADMIN_EMAIL=admin@example.com" >> /root/.rslcfg
 Optional settings in `/root/.rslcfg`:
 ```
 OUR_IPS=1.2.3.4,5.6.7.8      # Management IPs (comma-separated, used for admin site ACLs)
+                             # The WAF bypass (update-waf-ips.sh) also accepts hostnames here
 ENABLE_FIREWALL=1              # Enable Shorewall firewall
 ABUSEIPDB_KEY=...             # AbuseIPDB API key (optional; used by nginx-traffic-analysis.sh --enrich)
 #DOCKER_DATA_ROOT=/var/lib/docker  # Docker data path (optional; default /var/lib/docker, set only for a separate data disk)
@@ -205,6 +206,8 @@ On **existing servers**:
    ```
 
 This creates `/etc/nginx/waf/` (including `bypass-ips.conf` from `OUR_IPS` in `/root/.rslcfg` and a manually editable `static-ips.conf`), appends `include /etc/nginx/waf/geo.conf;` to `/etc/nginx/conf.d/global-maps.conf`, and installs the cron job. Then enable WAF per site using `manage-site.sh <domain> waf-enable <provider>`.
+
+Hostnames in `OUR_IPS` (e.g. `host8.raptus.com`) are resolved on every run of `update-waf-ips.sh` (cron: every 2 hours) and written to `bypass-ips.conf` with the hostname as comment. If a hostname does not resolve, the IPs from the previous run are kept and a warning is logged (syslog tag `update-waf-ips.sh`).
 
 After switching PHP versions, the FPM pool must be stopped and started (not restarted):
 ```shell
