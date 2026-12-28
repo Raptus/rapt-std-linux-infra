@@ -1,8 +1,9 @@
 #!/bin/bash
 
 echo "### Initializing package repositories"
+dnf -y install dnf-plugins-core >> $LOGFILE 2>&1
 dnf -y config-manager --set-enabled crb >> $LOGFILE 2>&1
-dnf -y config-manager --enable appstream >> $LOGFILE 2>&1
+dnf -y config-manager --set-enabled appstream >> $LOGFILE 2>&1
 dnf -y install epel-release >> $LOGFILE 2>&1
 dnf -y clean all >> $LOGFILE 2>&1
 
@@ -16,18 +17,18 @@ then
     PYTHON_DEVEL="python3-devel"
 fi
 
-dnf -y install acpid bzip2 pwgen bind-utils ghostscript htop nano nmap nload cifs-utils \
+installPackages acpid bzip2 pwgen bind-utils ghostscript htop nano nmap nload cifs-utils \
                net-tools nfs-utils psmisc $PYTHON_DEVEL rsync screen tmux ftp \
                symlinks telnet traceroute tree unzip dnf-utils sysstat vim vim-common \
-               wget whois readline-devel openssl-devel bash-completion pciutils virt-what >> $LOGFILE 2>&1
+               wget whois readline-devel openssl openssl-devel bash-completion pciutils virt-what
 
 echo "### Setting up environment"
-yes | cp $STD_PATH/configs/.bashrc /root/
-yes | cp $STD_PATH/configs/.screenrc /root/
-yes | cp $STD_PATH/configs/.vimrc /root/
-yes | cp $STD_PATH/configs/.tmux.conf /root/
+\cp -f $STD_PATH/configs/.bashrc /root/
+\cp -f $STD_PATH/configs/.screenrc /root/
+\cp -f $STD_PATH/configs/.vimrc /root/
+\cp -f $STD_PATH/configs/.tmux.conf /root/
 touch /root/.bashrc_local
-mkdir /root/{dist,build,temp}
+mkdir -p /root/{dist,build,temp}
 
 source $STD_PATH/parts/standard-security.inc
 source $STD_PATH/parts/standard-ssh.inc

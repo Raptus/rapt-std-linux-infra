@@ -1,11 +1,11 @@
 <html>
 <head>
-        <title><?= $_SERVER["SERVER_NAME"] ?></title>
+        <title><?= htmlspecialchars($_SERVER["SERVER_NAME"]) ?></title>
 </head>
 
 <body>
         <p>
-        <h1><?= $_SERVER["SERVER_NAME"] ?></h1>
+        <h1><?= htmlspecialchars($_SERVER["SERVER_NAME"]) ?></h1>
         <hr>
         <p>
         <h3>There's nothing to see here!</h3>

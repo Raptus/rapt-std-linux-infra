@@ -1,7 +1,7 @@
 echo "### Installing base packages"
 
-dnf -y install freeglut s-nail ImageMagick ImageMagick-devel libyaml-devel \
-               freetype freetype-devel gd gd-devel libjpeg-turbo-static libjpeg-turbo-devel\
-               libxml2-devel libxslt-devel optipng pngquant poppler-utils >> $LOGFILE 2>&1
+installPackages freeglut s-nail ImageMagick ImageMagick-devel libyaml-devel \
+               freetype freetype-devel gd gd-devel libjpeg-turbo-static libjpeg-turbo-devel \
+               libxml2-devel libxslt-devel optipng pngquant poppler-utils
 
 #eof

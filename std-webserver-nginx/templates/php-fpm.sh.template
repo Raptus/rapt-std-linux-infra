@@ -5,7 +5,9 @@ CFGFILE="/home/sites/$SITE/conf/php-fpm/php-fpm.conf"
 PHPINI="/home/sites/$SITE/conf/php-fpm/php.ini"
 LOGFILE="/home/sites/$SITE/pub/log/php-fpm.log"
 PHPBIN="/home/sites/$SITE/conf/php-fpm/php/sbin/php-fpm"
-export PHP_INI_SCAN_DIR="/home/sites/$SITE/conf/php-fpm/php-conf.d"
+# The empty first entry is the default directory of the PHP version in use, it
+# loads the installed extensions. Our own settings follow and take precedence.
+export PHP_INI_SCAN_DIR=":/home/sites/$SITE/conf/php-fpm/php-conf.d"
 
 CFGCHECK="`$PHPBIN --fpm-config $CFGFILE -c $PHPINI -t 2>&1 | grep 'test is successful' `"
 if test -z "$CFGCHECK"

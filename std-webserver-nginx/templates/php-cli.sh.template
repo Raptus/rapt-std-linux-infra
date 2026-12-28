@@ -2,8 +2,10 @@
 
 SITE="SITE_NAME"
 PHPBIN="/home/sites/$SITE/conf/php-cli/php/bin/php"
-export PHP_INI_SCAN_DIR="/home/sites/$SITE/conf/php-cli/php-conf.d"
+# The empty first entry is the default directory of the PHP version in use, it
+# loads the installed extensions. Our own settings follow and take precedence.
+export PHP_INI_SCAN_DIR=":/home/sites/$SITE/conf/php-cli/php-conf.d"
 
-$PHPBIN -c /home/sites/$SITE/conf/php-cli/php.ini $@
+$PHPBIN -c /home/sites/$SITE/conf/php-cli/php.ini "$@"
 
 # eof

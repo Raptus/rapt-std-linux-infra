@@ -51,8 +51,9 @@ echo "ADMIN_EMAIL=admin@example.com" >> /root/.rslcfg
 Optional settings in `/root/.rslcfg`:
 ```
 OUR_IPS=1.2.3.4,5.6.7.8      # Management IPs (comma-separated, used for admin site ACLs)
-                             # The WAF bypass (update-waf-ips.sh) also accepts hostnames here
-ENABLE_FIREWALL=1              # Enable Shorewall firewall
+                             # Hostnames are only used for the WAF bypass, not for site ACLs
+STATUS_URL=https://...        # Status page: 5xx errors redirect to STATUS_URL/overload/ and /maintenance/
+SNMP_COMMUNITY=...            # Enables SNMP v2c for OUR_IPS (optional; without it snmpd stays disabled)
 ABUSEIPDB_KEY=...             # AbuseIPDB API key (optional; used by nginx-traffic-analysis.sh --enrich)
 #DOCKER_DATA_ROOT=/var/lib/docker  # Docker data path (optional; default /var/lib/docker, set only for a separate data disk)
 DOCKER_HTTP_PROXY=http://proxy:3128 # Outgoing proxy for docker pull (optional; standard-docker.sh)
@@ -62,10 +63,12 @@ DOCKER_NO_PROXY=localhost,127.0.0.1 # Hosts without proxy (optional; default as 
 ### Step 3: Bootstrap
 
 ```shell
-bash <(curl -s https://raw.githubusercontent.com/Raptus/raptus-std-linux/master/kickstart-standard-linux.sh)
+bash <(curl -s https://raw.githubusercontent.com/Raptus/rapt-std-linux-infra/master/kickstart-standard-linux.sh)
 ```
 
 This installs base packages, configures security, SSH, mail, monitoring, and system tuning. **Reboot after completion.**
+
+The servers are designed to run behind a dedicated firewall or an Azure Network Security Group: 80 and 443 public, everything else only from management IPs.
 
 ### Step 4: Security Hardening
 
@@ -124,15 +127,6 @@ This installs PostgreSQL (service disabled by default) and enables the hourly du
 
 ## Day-to-Day Operations
 
-### Restricting Deployment Keys
-
-`/home/restricted/scripts/ssh-deployment-verify.sh` limits an SSH key of a site user to the known deployment commands. In `/home/sites/<domain>/.ssh/authorized_keys`:
-```
-restrict,command="/home/restricted/scripts/ssh-deployment-verify.sh" ssh-ed25519 AAAA...
-```
-Rejected commands are logged to syslog (tag `ssh-deployment-verify`). Database passwords may only contain letters, digits and `-_.,:@%+=/`.
-
-
 All scripts are located at `/root/scripts/rsl/`. The examples below use the webserver module. For the proxy module, replace `std-webserver-nginx` with `std-upstream-proxy-nginx`.
 
 ### Creating a Site
@@ -145,6 +139,7 @@ Available templates:
 - `std-ssl` — standard HTTPS site
 - `wordpress-ssl` — WordPress-optimized with caching configs
 - `zope-ssl` — Zope/Plone reverse proxy
+- `container-ssl` — reverse proxy for container apps (Docker Compose)
 - `default-admin-site` — admin interface (created automatically during setup)
 
 After creation, enable the site and PHP:
@@ -175,7 +170,7 @@ Requires certbot addon to be installed first.
 /root/scripts/rsl/std-webserver-nginx/scripts/ssl-letsencrypt-certificate.sh example.com
 ```
 
-This creates the certificate, updates the SSL symlinks, and adds a daily renewal cron job.
+This creates the certificate, updates the SSL symlinks, and installs a deploy hook that reloads Nginx after each renewal. The renewal itself is done by the certbot timer. Add `--www` to include `www.<domain>`.
 
 ### Creating User Accounts
 
@@ -188,6 +183,14 @@ This creates the certificate, updates the SSL symlinks, and adds a daily renewal
 ```shell
 /root/scripts/rsl/std-webserver-nginx/scripts/create-ftp-account.sh example.com myftpuser
 ```
+
+### Restricting Deployment Keys
+
+`/home/restricted/scripts/ssh-deployment-verify.sh` limits an SSH key of a site user to the known deployment commands. In `/home/sites/<domain>/.ssh/authorized_keys`:
+```
+restrict,command="/home/restricted/scripts/ssh-deployment-verify.sh" ssh-ed25519 AAAA...
+```
+Rejected commands are logged to syslog (tag `ssh-deployment-verify`). Database passwords may only contain letters, digits and `-_.,:@%+=/`.
 
 ### Managing Sites
 
@@ -207,7 +210,7 @@ $MANAGE example.com php-enable-nginx-pool  # Add separate FPM pool as nginx user
 $MANAGE example.com waf-status             # Show WAF status for site
 $MANAGE example.com waf-enable wedos --mode=realip --dry-run  # Preview injection
 $MANAGE example.com waf-enable wedos --mode=realip            # Restore real IPs only
-$MANAGE example.com waf-enable wedos --mode=enforce           # Block non-WAF traffic (403)
+$MANAGE example.com waf-enable wedos --mode=enforce           # Block non-WAF traffic (visitors see 404)
 $MANAGE example.com waf-disable            # Disable WAF for site
 ```
 
@@ -220,7 +223,7 @@ On **existing servers**:
 1. Update `/root/scripts/rsl` (servers provisioned before the GitHub migration still point to Bitbucket):
    ```shell
    cd /root/scripts/rsl
-   git remote set-url origin https://github.com/Raptus/raptus-std-linux.git
+   git remote set-url origin https://github.com/Raptus/rapt-std-linux-infra.git
    git pull --autostash
    ```
 
@@ -233,19 +236,19 @@ This creates `/etc/nginx/waf/` (including `bypass-ips.conf` from `OUR_IPS` in `/
 
 Hostnames in `OUR_IPS` (e.g. `host8.raptus.com`) are resolved on every run of `update-waf-ips.sh` (cron: every 2 hours) and written to `bypass-ips.conf` with the hostname as comment. If a hostname does not resolve, the IPs from the previous run are kept and a warning is logged (syslog tag `update-waf-ips.sh`).
 
-After switching PHP versions, the FPM pool must be stopped and started (not restarted):
-```shell
-systemctl stop php-fpm_example.com.service
-systemctl start php-fpm_example.com.service
-```
-
 ### Installing Additional PHP Versions
 
 ```shell
 /root/scripts/rsl/std-webserver-nginx/util/install-php.sh php83
 ```
 
-Then switch individual sites using `manage-site.sh`.
+Then switch individual sites using `manage-site.sh <domain> php-set <version>`.
+
+After switching PHP versions, the FPM pool must be stopped and started (not restarted):
+```shell
+systemctl stop php-fpm_example.com.service
+systemctl start php-fpm_example.com.service
+```
 
 ### Fixing Permissions
 
@@ -289,14 +292,28 @@ Options:
 /root/scripts/rsl/std-webserver-nginx/util/nginx-traffic-analysis.sh example.com --enrich
 ```
 
-The report ends with ready-to-paste mitigations (nginx `deny`, Shorewall
-reject, rate-limiting). Runtime is typically 1-2 minutes on large logs.
+The report ends with ready-to-paste mitigations (nginx `deny`, firewall/WAF,
+rate-limiting). Runtime is typically 1-2 minutes on large logs.
+
+## Updating Existing Servers
+
+A `git pull` in `/root/scripts/rsl` updates the scripts, but not the configuration that was generated earlier. To bring the admin site to the current template (`<host>` is its name), then compare it with the backup for own changes:
+```shell
+mv /home/sites/<host>/conf/nginx.conf /home/sites/<host>/conf/nginx.conf.bak
+rm /home/ADMIN-SITE
+/root/scripts/rsl/std-webserver-nginx/scripts/create-site.sh <host> default-admin-site
+nginx -t && systemctl reload nginx
+```
+
+Notes:
+- The dump directories below `/home/backups` belong to root only. Backup jobs of other users need to be adapted.
+- `/etc/php/conf.d` of older servers loads the PHP extensions itself. New sites then log "already loaded" warnings. Remove the `extension=` files there once all sites use the current `php-fpm.sh` and `php-cli.sh`.
 
 ## Backups
 
 ### MariaDB
 
-Automated hourly dumps via cron to `/home/backups/mariadb/`. Each database gets a separate gzipped dump file named by hour (`mysql_dbname_dump_04h.mysql.gz`). This gives 24 rotating hourly snapshots.
+Automated hourly dumps via cron to `/home/backups/mariadb/`. Each database gets a separate gzipped dump file named by hour (`mysql_dbname_dump_04h.mysql.gz`). This gives 24 rotating hourly snapshots. The directory is readable for root only. A failed dump never replaces the last good one; the error is mailed by cron.
 
 ### PostgreSQL
 

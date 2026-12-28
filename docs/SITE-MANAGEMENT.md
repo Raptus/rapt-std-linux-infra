@@ -94,7 +94,7 @@ Deletes the site completely (with confirmation prompt):
 
 #### site-archive
 
-Creates a tarball at `/home/archived/<domain>-<YYYYMMDD>.tar.gz`, then performs `site-delete`.
+Creates a tarball at `/home/archived/<domain>-<YYYYMMDD-HHMMSS>.tar.gz` (root only), then performs `site-delete`. If the archive fails, the site is not deleted.
 
 #### php-enable
 
@@ -127,7 +127,7 @@ Enables WAF protection for a site (supported providers: `wedos`, `sucuri`):
 - **New sites** already include `/home/sites/<domain>/conf/nginx/waf.conf` in every `server {}` block.
 - **Existing/legacy sites** without that include get a one-time brace-aware injection into every `server {}` block of `/home/sites/<domain>/conf/nginx.conf` (creating a timestamped `.pre-waf.*` backup and rolling back automatically if `nginx -t` fails).
 - `--mode=realip` restores real client IPs without blocking (recommended first step when onboarding a live site).
-- `--mode=enforce` (default) restores real client IPs and returns `403` for non-WAF / non-bypass traffic.
+- `--mode=enforce` (default) restores real client IPs and blocks non-WAF / non-bypass traffic with `403` (shown as `404`, see `error_page` in the site config).
 - `--dry-run` prints the proposed diff without modifying files.
 
 #### waf-disable [--dry-run]
@@ -183,7 +183,7 @@ Created automatically during bootstrap. Symlinked into every site at:
 ### Let's Encrypt
 
 ```shell
-/root/scripts/rsl/std-webserver-nginx/scripts/ssl-letsencrypt-certificate.sh <domain>
+/root/scripts/rsl/std-webserver-nginx/scripts/ssl-letsencrypt-certificate.sh <domain> [--www]
 ```
 
 This script:
@@ -191,7 +191,7 @@ This script:
 2. Replaces the SSL symlinks to point to the Let's Encrypt certificate
 3. Tests the Nginx config
 4. Reloads Nginx
-5. Adds a daily certbot renewal cron job (if not already present)
+5. Installs a deploy hook that reloads Nginx after each renewal (the renewal is done by the certbot timer)
 
 **Prerequisites:**
 - Certbot must be installed (`std-linux-addons/standard-certbot.sh`)
@@ -229,6 +229,8 @@ Permissions are set by `reset-access-rights.sh` and follow this policy:
 | `pub/scripts/` | `s_<domain>:nginx` | Owner executes | Site-specific scripts |
 | `.ssh/` | `s_<domain>` | Owner only | SSH keys |
 
+Host sites with different requirements for separation on separate servers.
+
 To repair permissions:
 ```shell
 # Single site
@@ -250,7 +252,7 @@ To repair permissions:
 
 - HTTP → HTTPS redirect
 - PHP via unix socket (`run/php-fpm.sock`)
-- Static file caching (1 day for images, CSS, JS)
+- Static file caching (1 week for images, CSS, JS)
 - Dotfile and temp file denial
 - ACME challenge passthrough for certbot
 - Optional: HTTP BasicAuth, maintenance mode, custom error pages (see template comments)
@@ -258,14 +260,10 @@ To repair permissions:
 ### Reload After Changes
 
 ```shell
-/root/scripts/rsl/std-webserver-nginx/scripts/update-static.sh
-```
-
-Or directly:
-```shell
 nginx -t && systemctl reload nginx
 ```
 
+`update-static.sh` only refreshes the site list of the admin page, it does not reload Nginx.
 
 ## Container Sites
 

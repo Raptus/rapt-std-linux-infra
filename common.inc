@@ -23,14 +23,16 @@ DISTRO_NAME="`sed -r -n 's/^PRETTY_NAME=\"(.*)\"/\1/p' /etc/os-release`"
 OUR_IPS=
 OUR_IPS_SPACED=
 ADMIN_EMAIL=
-ENABLE_FIREWALL=
+STATUS_URL=
+SNMP_COMMUNITY=
 SSH_ADMIN_USER=
 SSH_KEYS_URLS=
 CFGFILE="/root/.rslcfg"
 if test -f "$CFGFILE"
 then
     source "$CFGFILE"
-    OUR_IPS_SPACED="`echo $OUR_IPS | tr ',' ' '`"
+    # Only addresses and CIDRs: nginx (allow, geo) does not accept hostnames here
+    OUR_IPS_SPACED="`echo "$OUR_IPS" | tr ', ' '\n\n' | grep -E '^([0-9.]+|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*)(/[0-9]{1,3})?$' | tr '\n' ' '`"
 fi
 
 if test "$0" = "-bash"
@@ -111,13 +113,34 @@ function checkLockFile
         echo "2. Remove the lock file $LOCKFILE"
         exit 1
     fi
+}
 
+# Call after the confirmation, so an aborted start does not block the next one
+function setLockFile
+{
     touch "$LOCKFILE"
+}
+
+#
+# Call this function with: <package> [package ...]
+# One missing package must not prevent the installation of all others
+#
+function installPackages
+{
+    dnf -y --setopt=strict=0 install "$@" >> $LOGFILE 2>&1
+    for pkg in "$@"
+    do
+        if ! rpm -q --whatprovides "$pkg" > /dev/null 2>&1
+        then
+            echo "WARNING: package $pkg is not available, skipped" | tee -a $LOGFILE >> /dev/stderr
+        fi
+    done
 }
 
 function checkBootstrapped
 {
-    if ! test -f "$LOCKFILE_BSTRAP"
+    # The file is empty while the bootstrap is running, markAsDone fills it
+    if ! test -s "$LOCKFILE_BSTRAP"
     then
         echo "Oops, you need to bootstrap first!"
         exit 1
@@ -142,7 +165,7 @@ function passwordInfo
     PWDFILE="/root/generated-passwords.txt"
     if ! test -f "$PWDFILE"
     then
-        echo "Generated passwords for $SCRIPTID" >> $PWDFILE
+        ( umask 077; echo "Generated passwords for $SCRIPTID" >> $PWDFILE )
         echo "" >> $PWDFILE
         chmod u=+rw,go= $PWDFILE
     fi
@@ -159,12 +182,12 @@ function htpasswd
     file="$1"
     username="$2"
     password="$3"
-    printf "${username}:`echo ${password} | openssl passwd -stdin -apr1`\n" >> $file
+    printf '%s:%s\n' "$username" "`echo "$password" | openssl passwd -stdin -apr1`" >> "$file"
 }
 
 function detectSystem
 {
-    if test -z "`which virt-what >> /dev/null 2>&1`"
+    if ! command -v virt-what > /dev/null 2>&1
     then
         dnf -y install virt-what >> /dev/null 2>&1
     fi
@@ -200,6 +223,19 @@ function getFileFromURL
     if ! test -f "$DSTPATH/$DSTFILE"
     then
         echo "Failed to download file to $DSTPATH/$DSTFILE" >> /dev/stderr
+    fi
+}
+
+#
+# Call this function with: <domain>
+# Aborts if the argument is not a valid site name
+#
+function checkSiteName
+{
+    if ! echo "$1" | grep -qE '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$' || echo "$1" | grep -qF '..'
+    then
+        echo "Invalid site name: '$1'" >> /dev/stderr
+        exit 1
     fi
 }
 

@@ -4,7 +4,7 @@
 ### Per default this configuration uses SSL. If you want to disable SSL, look for
 ### the string NOSSL-CHANGE and adapt the corresponding line
 
-### Proxy Cacheing: Block
+### Proxy Caching: Block
 proxy_cache_path                /home/sites/SITE_NAME/cache
                                 levels=1:2
                                 keys_zone=pc_SITE_NAME:100m
@@ -37,7 +37,7 @@ server {
 
     server_name                 SITE_NAME;
     listen                      *:80;
-    error_log                   /home/sites/SITE_NAME/pub/log/error.log warn;
+    error_log                   /home/sites/SITE_NAME/pub/log/nginx-error.log warn;
     return                      301 https://SITE_NAME$request_uri; # NOSSL-CHANGE
 }
 
@@ -69,7 +69,7 @@ server {
 #        auth_basic              "Restricted Area";
 #        auth_basic_user_file    /home/sites/SITE_NAME/auth/htpasswd;
 
-        ### SPECIAL: Allow cross domain ressources
+        ### SPECIAL: Allow cross domain resources
 #        add_header              Access-Control-Allow-Origin *;
 
         ### SPECIAL: Disallow search engines by force
@@ -106,7 +106,7 @@ server {
         deny                    all;
     }
 
-    ### Prevent access to any files starting with a $ (usually temp files)
+    ### Prevent access to any files ending with a ~ (usually temp files)
     location ~ ~$ {
         log_not_found           off;
         deny                    all;
@@ -120,7 +120,10 @@ server {
     ### Show "Not Found" 404 errors in place of "Forbidden" 403 errors, because
     ### forbidden errors allow attackers potential insight into your server's
     ### layout and contents
-    error_page                  403 = 404;
+    error_page                  403 =404 @notfound;
+    location @notfound {
+        return                  404;
+    }
 
     ### Uncomment to enable custom error pages
 #    error_page                  403 /error-page/403.html;
@@ -132,8 +135,8 @@ server {
 #    }
 
     ### Error pages must have properly set http headers!
-    error_page                  500 501 504 https://status.example.com/overload/;
-    error_page                  502 503 https://status.example.com/maintenance/;
+    error_page                  500 501 504 STATUS_URL/overload/;
+    error_page                  502 503 STATUS_URL/maintenance/;
 
     ### Uncomment to enable maintenance mode
 #    if ($not-our-ips) {

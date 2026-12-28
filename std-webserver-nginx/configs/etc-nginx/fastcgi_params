@@ -21,6 +21,9 @@ fastcgi_param  REMOTE_PORT        $remote_port;
 fastcgi_param  SERVER_ADDR        $server_addr;
 fastcgi_param  SERVER_PORT        $server_port;
 fastcgi_param  SERVER_NAME        $http_host;
+# Never pass a "Proxy" request header on to the application (httpoxy)
+fastcgi_param  HTTP_PROXY         "";
+
 fastcgi_param  SERVER_ADMIN       HOSTMASTER;
 
 # PHP only, required if PHP was built with --enable-force-cgi-redirect

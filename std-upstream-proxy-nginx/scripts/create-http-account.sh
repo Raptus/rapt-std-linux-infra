@@ -18,7 +18,7 @@ function createBasicAuth()
 
     if test -f "$authfile"
     then
-        if ! test -z "`cat $authfile | grep $httpuser`"
+        if cut -f1 -d: "$authfile" | grep -qxF -- "$httpuser"
         then
             echo "User $httpuser already exists." >>/dev/stderr
             echo "Aborting."

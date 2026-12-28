@@ -2,19 +2,18 @@ echo "### Setting up nginx"
 
 DIST=rhel
 NGINX_OSRELEASE="$ROCKY_MAJOR"
-NGINX_BASEARCH="x86_64"
+NGINX_BASEARCH="`uname -m`"
 
 cat > /etc/yum.repos.d/nginx.repo << EOF
 [nginx-stable]
 name=nginx stable repo
-baseurl=http://nginx.org/packages/$DIST/$NGINX_OSRELEASE/$NGINX_BASEARCH/
+baseurl=https://nginx.org/packages/$DIST/$NGINX_OSRELEASE/$NGINX_BASEARCH/
 gpgcheck=1
 enabled=1
 gpgkey=https://nginx.org/keys/nginx_signing.key
 module_hotfixes=true
 EOF
 
-# Need to build from source, since no loadable module support yet
 dnf -y install nginx >> $LOGFILE 2>&1
 
 mv /etc/nginx /etc/nginx.ORIG
@@ -22,7 +21,7 @@ cp -R $PRX_PATH/configs/etc-nginx /etc/nginx
 mkdir -p /etc/nginx/sites-enabled
 
 echo "### Our IP List"                    >> /etc/nginx/conf.d/global-maps.conf
-echo "map \$remote_addr \$not-our-ips {"  >> /etc/nginx/conf.d/global-maps.conf
+echo "geo \$remote_addr \$not-our-ips {"  >> /etc/nginx/conf.d/global-maps.conf
 echo "default 1;"                         >> /etc/nginx/conf.d/global-maps.conf
 for oip in $OUR_IPS_SPACED
 do
@@ -30,6 +29,8 @@ do
 done
 echo "}" >> /etc/nginx/conf.d/global-maps.conf
 echo >> /etc/nginx/conf.d/global-maps.conf
+
+cp $WEB_PATH/configs/etc-logrotate.d/nginx /etc/logrotate.d/nginx
 
 # generate a stronger DHE parameter
 # Using -dsaparam to speedup. See this for more information:

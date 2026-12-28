@@ -33,12 +33,13 @@ fi
 dnf -y install postgresql$PGVER-server postgresql$PGVER postgresql$PGVER-libs postgresql$PGVER-contrib \
                python3-psycopg2 perl-DBD-Pg >> $LOGFILE 2>&1
 
-$PGBIN/postgresql-$PGVER-setup initdb >> $LOGFILE
+$PGBIN/postgresql-$PGVER-setup initdb >> $LOGFILE 2>&1
 systemctl disable $PGSVC.service >> $LOGFILE 2>&1
 systemctl start $PGSVC.service >> $LOGFILE 2>&1
 
 MPASS="`pwgen $PWGENOPTS`"
-TFILE="`mktemp -u -t`"
+TFILE="`mktemp`"
+chown postgres $TFILE
 cat > $TFILE << EOF
 CREATE ROLE dbadmin WITH SUPERUSER CREATEDB CREATEROLE LOGIN ENCRYPTED PASSWORD '$MPASS';
 EOF
@@ -47,13 +48,15 @@ sudo -i -u postgres psql -q -f $TFILE template1
 rm $TFILE
 systemctl stop $PGSVC.service >> $LOGFILE 2>&1
 
-echo "localhost:5432:*:dbadmin:$MPASS" > /root/.pgpass
+touch /root/.pgpass
 chmod u=rw,go= /root/.pgpass
+echo "localhost:5432:*:dbadmin:$MPASS" > /root/.pgpass
 
 mv $PGDATA/pg_hba.conf $PGDATA/pg_hba.conf.ORIG
-echo "local   all         postgres                          ident" >> $PGDATA/pg_hba.conf
-echo "local   all         all                               md5" >> $PGDATA/pg_hba.conf
-echo "host    all         all         127.0.0.1/32          md5" >> $PGDATA/pg_hba.conf
+echo "local   all         postgres                          peer" >> $PGDATA/pg_hba.conf
+echo "local   all         all                               scram-sha-256" >> $PGDATA/pg_hba.conf
+echo "host    all         all         127.0.0.1/32          scram-sha-256" >> $PGDATA/pg_hba.conf
+echo "host    all         all         ::1/128               scram-sha-256" >> $PGDATA/pg_hba.conf
 chown postgres:postgres $PGDATA/pg_hba.conf
 
 passwordInfo "PostgreSQL" "dbadmin" "$MPASS" "localhost:5432"

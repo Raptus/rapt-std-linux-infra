@@ -26,7 +26,7 @@ queue_minfree = 100000000
 unknown_local_recipient_reject_code = 550
 recipient_delimiter = +
 
-database_type = lmdb
+default_database_type = lmdb
 alias_maps = lmdb:/etc/aliases
 alias_database = lmdb:/etc/aliases
 
@@ -63,7 +63,7 @@ smtp_destination_rate_delay = 2s
 
 # SMTP over Azure Comm Services
 #relayhost = [smtp.azurecomm.net]:587
-#smtp_use_tls = yes
+#smtp_tls_security_level = encrypt
 #smtp_sasl_password_maps = lmdb:/etc/postfix/smtp_auth
 #smtp_sasl_auth_enable = yes
 #smtp_sasl_security_options = noanonymous

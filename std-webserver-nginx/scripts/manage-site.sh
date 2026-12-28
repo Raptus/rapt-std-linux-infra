@@ -63,7 +63,7 @@ function disableSite()
         then
             disablePHP $site
         fi
-        echo "Nginx configuration for $site enabled"
+        echo "Nginx configuration for $site disabled"
     fi
 }
 
@@ -86,11 +86,9 @@ function deleteSite()
     uid="`stat -c %U /home/sites/$site`"
 
     echo "The site $site will be deleted, if you confirm now"
-    if $ASK; then
-        echo "Are you sure? [y/n] "
-        read YESNO
-        test "$YESNO" = "y" || { echo "Deletion aborted!"; exit 1; }
-    fi
+    echo "Are you sure? [y/n] "
+    read YESNO
+    test "$YESNO" = "y" || { echo "Deletion aborted!"; exit 1; }
     echo
 
     # stop the containers of a container site, abort on failure
@@ -102,13 +100,21 @@ function deleteSite()
     fi
 
     # remove FTP account
-    ftpusers="`pure-pw list | grep $site | cut -f1`"
-    for fu in $ftpusers
-    do
-        echo "Removing FTP account $fu"
-        pure-pw userdel $fu
-    done
-    pure-pw mkdb
+    if command -v pure-pw > /dev/null 2>&1 && test -f /etc/pure-ftpd/pureftpd.passwd
+    then
+        # Field 6 is the home directory. Compare the whole path, otherwise the
+        # accounts of www.example.com are removed together with example.com
+        ftpusers="`awk -F: -v dir="/home/sites/$site/" 'index($6 "/", dir) == 1 {print $1}' /etc/pure-ftpd/pureftpd.passwd`"
+        for fu in $ftpusers
+        do
+            echo "Removing FTP account $fu"
+            pure-pw userdel $fu
+        done
+        pure-pw mkdb
+    fi
+
+    # stop php also if the site itself was already disabled
+    systemctl disable --now php-fpm_$site.service > /dev/null 2>&1
 
     # del site
     echo -n "Removing site files in /home/sites/$site ... "
@@ -123,6 +129,7 @@ function deleteSite()
     # del php-fpm pool
     echo -n "Removing php-fpm pool for site $site ... "
     rm -f /etc/systemd/system/php-fpm_$site.service
+    systemctl daemon-reload
     echo "done"
 
     $WEB_PATH/scripts/update-static.sh
@@ -135,7 +142,7 @@ function deleteSite()
 function archiveSite()
 {
     site=$1
-    tstamp="`date +%Y%m%d`"
+    tstamp="`date +%Y%m%d-%H%M%S`"
     archf="/home/archived/$site-$tstamp.tar.gz"
     olddir="`pwd`"
     cd /home/sites
@@ -143,8 +150,17 @@ function archiveSite()
     # stop the containers first, so the copy of data/ is consistent
     stopContainers $site
 
-    echo -n "Archiving $sites to tarball $archf ... "
-    tar cpfz /home/archived/$site-$tstamp.tar.gz $site
+    echo -n "Archiving $site to tarball $archf ... "
+    # Never delete the site if the archive is incomplete
+    # (tar returns 1 if a log file grew while reading, that is not an error)
+    ( umask 077; tar cpfz "$archf.part" "$site" )
+    if test $? -gt 1 || ! gzip -t "$archf.part"
+    then
+        rm -f "$archf.part"
+        echo "Archiving failed. The site has NOT been deleted." >>/dev/stderr
+        exit 1
+    fi
+    mv "$archf.part" "$archf"
     echo "done"
 
     echo
@@ -156,7 +172,11 @@ function setPHPVer()
     phpver=$1
     site=$2
 
-    /root/scripts/rsl/std-webserver-nginx/util/install-php.sh $phpver
+    if ! $WEB_PATH/util/install-php.sh $phpver || ! test -x /opt/$phpver/sbin/php-fpm
+    then
+        echo "Installation of $phpver failed. The site was not changed." >>/dev/stderr
+        exit 1
+    fi
 
     ### PHP Compose
         
@@ -169,26 +189,18 @@ function setPHPVer()
     touch $cfile
 
     echo '#!/bin/bash' >> $cfile
-    echo '/opt/'"$phpver"'/bin/php /opt/'"$phpver"'/opt/composer/bin/composer.phar $@' >> $cfile
+    echo '/opt/'"$phpver"'/bin/php /opt/'"$phpver"'/opt/composer/bin/composer.phar "$@"' >> $cfile
     echo '# eof' >> $cfile
         
     chmod +x $cfile
         
     ### PHP-CLI
 
-    if ! test -f $CONFDIR/php-cli/php.ini
-    then
-        rm -rf /home/sites/$site/conf/php-cli/php
-        ln -s /opt/$phpver /home/sites/$site/conf/php-cli/php
-    fi
+    ln -sfn /opt/$phpver /home/sites/$site/conf/php-cli/php
 
     ### PHP-FPM
 
-    if ! test -f $CONFDIR/php-fpm/php.ini
-    then
-        rm -rf /home/sites/$site/conf/php-fpm/php
-        ln -s /opt/$phpver /home/sites/$site/conf/php-fpm/php
-    fi
+    ln -sfn /opt/$phpver /home/sites/$site/conf/php-fpm/php
 
     echo "Switched PHP FPM and CLI for site $site to PHP ${phpver}."
     echo
@@ -226,8 +238,9 @@ function enablePHPNginxPool()
 }
 
 echo
-if test $# -ge 2 && (! test -z "$1" || ! test -z "$2")
+if test $# -ge 2 && ! test -z "$1" && ! test -z "$2"
 then
+    checkSiteName "$1"
     if ! test -d /home/sites/$1
     then
         echo "Site $1 does not exist." >>/dev/stderr
@@ -292,8 +305,8 @@ else
     echo "                       site-delete            deletes the site (including FTP, but not databases)"
     echo "                       site-archive           archives and then deletes the site"
     echo "                       php-enable             enables the PHP backend"
-    echo "                       php-disable            enables the PHP backend"
-    echo "                       php-set <version>     switch to the given PHP version for cli and fpm (e.g. php84)"
+    echo "                       php-disable            disables the PHP backend"
+    echo "                       php-set <version>      switch to the given PHP version for cli and fpm (e.g. php84)"
     echo "                       php-enable-nginx-pool  enable separate PHP-FPM Pool running as nginx user rather than host owner"
     echo "                       waf-enable <provider> [--mode=enforce|realip] [--dry-run]"
     echo "                                              enable WAF protection (injects waf.conf hook into existing sites)"

@@ -1,6 +1,7 @@
 #!/bin/bash
 
-if ! test -f "/root/.rslcfg"
+CFGFILE="/root/.rslcfg"
+if ! test -f "$CFGFILE"
 then
     echo "### Cannot find the configuration file: $CFGFILE"
     echo ""
@@ -30,6 +31,7 @@ echo
 echo "### Bootstrapping this system with Linux standards"
 echo "    Logfile: $LOGFILE"
 askConfirmation
+setLockFile
 
 source $STD_PATH/bootstrap-$DISTRO.sh
 

@@ -16,7 +16,7 @@ datadir     = /var/lib/mysql
 tmpdir      = /tmp
 lc-messages-dir = /usr/share/mariadb
 skip-external-locking
-log-error   = /var/log/mysqld.log
+log-error   = /var/log/mariadb/mariadb.log
 lock_wait_timeout = 60
 open_files_limit = 131072
 
@@ -60,7 +60,7 @@ max_allowed_packet       = 16M
 # wait_timeout             = 3000
 
 # The following two are best set to the same size, because the size
-# of temporary tables is limited by the lower o the two.
+# of temporary tables is limited by the lower of the two.
 # I have not found any benefit in increasing the value past my
 # tmp_table_size default.
 tmp_table_size           = 20M
@@ -186,7 +186,6 @@ innodb_data_file_path           = ibdata1:32M:autoextend
 # if larger means slightly better performance. I have no idea what the
 # logic of this is - if I have a crash, downtime is expected. But I
 # have not had InnoDB crash on me in three years now.
-innodb_log_files_in_group       = 2
 innodb_log_file_size            = 48M
 # No reason to make the buffers too large, however.
 innodb_log_buffer_size          = 8M
@@ -201,14 +200,9 @@ innodb_flush_log_at_trx_commit  = 1
 # lifting a lot easier, for sure. It is also required for the
 # barracuda file format.
 innodb_file_per_table           = true
-innodb_large-prefix             = true
 # Enabling strict mode helps prevent messing up creating or altering
 # a table to support the new row formats in barracuda.
 innodb_strict_mode              = 1
-# I haven't played too much with innodb_thread_concurrency. In my
-# experience, for web purposes at least, Intel architectures work best
-# up to four times the number of cores. Your mileage may vary.
-innodb_thread_concurrency       = 4
 # I set this to sixty because I have obsessive compulsive disorder.
 # Don't fret over it.
 innodb_lock_wait_timeout        = 60
@@ -227,7 +221,7 @@ innodb_ft_enable_stopword       = false
 #
 # As the default configuration file says, as of 5.1 you can
 # enable the general log at runtime.
-general_log_file         = /var/log/mysql/mariadb.log
+general_log_file         = /var/log/mysql/general.log
 general_log              = 0
 
 #

@@ -192,7 +192,7 @@ resolve_our_ips() {
     local entry ips
     while IFS= read -r entry; do
         [[ -z "$entry" ]] && continue
-        if [[ "$entry" =~ ^[0-9A-Fa-f.:]+(/[0-9]{1,3})?$ ]]; then
+        if [[ "$entry" =~ ^([0-9.]+|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*)(/[0-9]{1,3})?$ ]]; then
             echo "$entry -"
             continue
         fi
