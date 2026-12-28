@@ -53,6 +53,7 @@ Optional settings in `/root/.rslcfg`:
 OUR_IPS=1.2.3.4,5.6.7.8      # Management IPs (comma-separated, used for admin site ACLs)
                              # Hostnames are only used for the WAF bypass, not for site ACLs
 STATUS_URL=https://...        # Status page: 5xx errors redirect to STATUS_URL/overload/ and /maintenance/
+FIREWALL_ALLOW="22/tcp@10.0.0.0/8 80/tcp 443/tcp"  # Open ports, see "Firewall" (default: 22, 80, 443/tcp)
 SNMP_COMMUNITY=...            # Enables SNMP v2c for OUR_IPS (optional; without it snmpd stays disabled)
 ABUSEIPDB_KEY=...             # AbuseIPDB API key (optional; used by nginx-traffic-analysis.sh --enrich)
 #DOCKER_DATA_ROOT=/var/lib/docker  # Docker data path (optional; default /var/lib/docker, set only for a separate data disk)
@@ -68,7 +69,7 @@ bash <(curl -s https://raw.githubusercontent.com/Raptus/rapt-std-linux-infra/mas
 
 This installs base packages, configures security, SSH, mail, monitoring, and system tuning. **Reboot after completion.**
 
-The servers are designed to run behind a dedicated firewall or an Azure Network Security Group: 80 and 443 public, everything else only from management IPs.
+The host firewall is active after the reboot, see [Firewall](#firewall). It complements a dedicated firewall or an Azure Network Security Group in front of the server.
 
 ### Step 4: Security Hardening
 
@@ -183,6 +184,24 @@ This creates the certificate, updates the SSL symlinks, and installs a deploy ho
 ```shell
 /root/scripts/rsl/std-webserver-nginx/scripts/create-ftp-account.sh example.com myftpuser
 ```
+
+### Firewall
+
+Every server has a host firewall (nftables). Incoming connections are only accepted on the ports in `FIREWALL_ALLOW` in `/root/.rslcfg`, optionally limited to a source. Outgoing connections are not restricted.
+```
+FIREWALL_ALLOW="22/tcp@10.0.0.0/8 443/tcp 514/udp@10.0.0.0/8"
+```
+
+Apply a change, also for the first time on an existing server:
+```shell
+/root/scripts/rsl/std-linux/scripts/update-firewall.sh          # Test with automatic rollback, then enable
+/root/scripts/rsl/std-linux/scripts/update-firewall.sh --show   # Only print the rules
+```
+
+- The list also applies to ports published by Docker. Use the published port, not the one inside the container.
+- FTP needs `21/tcp 30000-30100/tcp`.
+- SNMP is opened for `OUR_IPS` automatically if `SNMP_COMMUNITY` is set.
+- Emergency (console): `systemctl stop rsl-firewall`
 
 ### Restricting Deployment Keys
 
