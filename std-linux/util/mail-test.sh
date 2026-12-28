@@ -1,7 +1,13 @@
 #!/bin/bash
 
-MAILTO="yourname@domain.tld"
-MAILFROM="hostname@domain.tld"
+if test -z "$1"
+then
+    echo "Usage: $0 <recipient>"
+    exit 1
+fi
+
+MAILTO="$1"
+MAILFROM="root@`hostname`"
 SUBJECT="This is a test mail. Please ignore it"
 
 (
@@ -15,7 +21,7 @@ SUBJECT="This is a test mail. Please ignore it"
   echo "Hostmaster"
   echo
   echo
-) 2>&1 | /usr/lib/sendmail -f $MAILFROM -t
+) 2>&1 | /usr/sbin/sendmail -f "$MAILFROM" -t
 exit 0
 
 # eof

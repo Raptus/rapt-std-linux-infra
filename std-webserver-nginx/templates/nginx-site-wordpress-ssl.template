@@ -2,7 +2,7 @@
 ### Nginx Wordpress site with SSL
 ###
 
-### FCGI-Cacheing: Block
+### FCGI-Caching: Block
 #fastcgi_cache_path              /home/sites/SITE_NAME/cache
 #                                levels=1:2
 #                                keys_zone=fc_SITE_NAME:64M
@@ -35,7 +35,7 @@ server {
 
     server_name                 SITE_NAME;
     listen                      *:80;
-    error_log                   /home/sites/SITE_NAME/pub/log/error.log warn;
+    error_log                   /home/sites/SITE_NAME/pub/log/nginx-error.log warn;
     return                      301 https://SITE_NAME$request_uri;
 }
 
@@ -73,7 +73,7 @@ server {
 #        auth_basic              "Restricted Area";
 #        auth_basic_user_file    /home/sites/SITE_NAME/auth/htpasswd;
 
-        ### SPECIAL: Allow cross domain ressources
+        ### SPECIAL: Allow cross domain resources
 #        add_header              Access-Control-Allow-Origin *;
 
         ### SPECIAL: Disallow search engines by force
@@ -154,7 +154,7 @@ server {
         deny                    all;
     }
 
-    ### Prevent access to any files starting with a $ (usually temp files)
+    ### Prevent access to any files ending with a ~ (usually temp files)
     location ~ ~$ {
         log_not_found           off;
         deny                    all;
@@ -189,22 +189,25 @@ server {
         ### Uncomment to let webapp handle the error page
         fastcgi_intercept_errors off;
 
-        ### FCGI-Cacheing: Enable the cacheing mechanism
+        ### FCGI-Caching: Enable the caching mechanism
 #        fastcgi_cache_valid     200         30h;
 #        fastcgi_cache_valid     301         1d;
 #        fastcgi_cache           fc_SITE_NAME;
 #        fastcgi_cache_bypass    $http_pragma $override_cache;
-        ### FCGI-Cacheing: Delegate cacheing decision to App using X-No-Cache header
+        ### FCGI-Caching: Delegate caching decision to App using X-No-Cache header
 #        fastcgi_no_cache        $sent_http_x_no_cache $override_cache;
 
-        ### FCGI-Cacheing: Uncomment this for cache debugging via browser
+        ### FCGI-Caching: Uncomment this for cache debugging via browser
 #        add_header              X-Cache $upstream_cache_status;
     }
 
     ### Show "Not Found" 404 errors in place of "Forbidden" 403 errors, because
     ### forbidden errors allow attackers potential insight into your server's
     ### layout and contents
-    error_page                  403 = 404;
+    error_page                  403 =404 @notfound;
+    location @notfound {
+        return                  404;
+    }
 
     ### Uncomment to enable custom error pages
 #    error_page                  403 /error-page/403.html;
@@ -216,8 +219,8 @@ server {
 #    }
 
     ### Error pages must have properly set http headers!
-    error_page                  500 501 504 https://status.example.com/overload/;
-    error_page                  502 503 https://status.example.com/maintenance/;
+    error_page                  500 501 504 STATUS_URL/overload/;
+    error_page                  502 503 STATUS_URL/maintenance/;
 
     ### Uncomment to enable maintenance mode
 #    if ($not-our-ips) {

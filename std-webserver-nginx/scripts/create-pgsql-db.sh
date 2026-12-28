@@ -24,7 +24,7 @@ function createDB()
         systemctl start postgresql-$PGVER.service
     fi
 
-    if ! test -z "`$PGBIN/psql -h localhost -U dbadmin -c 'SELECT DATNAME FROM PG_DATABASE;' template1 | grep $dbname$`"
+    if ! test -z "`$PGBIN/psql -h localhost -U dbadmin -c 'SELECT DATNAME FROM PG_DATABASE;' template1 | grep -x " *$dbname"`"
     then
         echo "PostgreSQL Database $dbname already exists." >>/dev/stderr
         echo "Aborting."

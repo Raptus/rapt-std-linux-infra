@@ -13,9 +13,15 @@ postmaster:    root
 root:          $ADMIN_EMAIL
 EOF
 
-newaliases
-cd /etc/postfix
-ln -s ../aliases
+newaliases >> $LOGFILE 2>&1
+
+# Current defaults instead of the backwards-compatible ones
+if test "$ROCKY_MAJOR" = "9"
+then
+    postconf compatibility_level=2
+else
+    postconf compatibility_level=3.6
+fi
 
 systemctl enable postfix >> $LOGFILE 2>&1
 

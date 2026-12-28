@@ -12,7 +12,7 @@ The repo is deployed to `/root/scripts/rsl` on target servers via `kickstart-sta
 
 ### Two-Stage Bootstrap
 
-1. **Base system** (`std-linux/bootstrap.sh` → `bootstrap-rocky.sh`): Installs packages, configures security (SSH, Fail2Ban, Shorewall), mail (Postfix), monitoring (SNMP), and system tuning. Requires a reboot after completion.
+1. **Base system** (`std-linux/bootstrap.sh` → `bootstrap-rocky.sh`): Installs packages, configures security (limits, self-signed certificate), mail (Postfix), monitoring (SNMP, off by default), and system tuning. Requires a reboot after completion. Then run `std-linux/secure-access.sh` (interactive): admin user, central SSH keys, no root/password login via SSH.
 2. **Application layer** (choose one):
    - `std-webserver-nginx/standard-webserver.sh` — LEMP stack (Nginx + PHP + MariaDB + Memcached). PostgreSQL is **not** installed here; install it on request via `std-webserver-nginx/util/install-postgresql.sh`.
    - `std-upstream-proxy-nginx/standard-webproxy.sh` — reverse proxy only (Nginx + Memcached, no PHP/DB)
@@ -44,7 +44,7 @@ Each module (`std-linux`, `std-webserver-nginx`, `std-upstream-proxy-nginx`) fol
 
 | Path                          | Purpose                              |
 |-------------------------------|--------------------------------------|
-| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, ENABLE_FIREWALL) |
+| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, STATUS_URL, SNMP_COMMUNITY, SSH_ADMIN_USER, SSH_KEYS_URLS) |
 | `/root/generated-passwords.txt` | Generated credentials (mode 600)   |
 | `/var/rsl/lock/*.done`        | Execution lock files (prevent re-runs) |
 | `/var/rsl/log/`               | Timestamped execution logs           |
@@ -98,7 +98,8 @@ PHP-FPM ports are allocated sequentially from base `10010` in blocks of 10 (1001
 - Redirect output to logfile: `>> $LOGFILE 2>&1`
 - Error messages to stderr: `>> /dev/stderr`
 - Password generation: `` `pwgen $PWGENOPTS` `` (15 chars, no ambiguous)
-- Lock file pattern: call `checkLockFile` to prevent duplicate execution
+- Lock file pattern: `checkLockFile`, `askConfirmation`, `setLockFile` to prevent duplicate execution
+- Scripts that take a domain: validate it with `checkSiteName` before using it in a path
 - Save/restore working directory: `` OLDDIR="`pwd`" `` ... `cd $OLDDIR`
 
 ### Template Variable Substitution
@@ -117,4 +118,4 @@ Intermediate files use `.IN.1`, `.IN.2` suffixes and are cleaned up after the ch
 
 - Copy directory trees: `cp -R $WEB_PATH/configs/etc-nginx/* /etc/nginx/`
 - Preserve originals: `mv /etc/nginx /etc/nginx.ORIG`
-- Package installation: `dnf -y install pkg1 pkg2 >> $LOGFILE 2>&1`
+- Package installation: `installPackages pkg1 pkg2` (skips and reports packages that are not available)

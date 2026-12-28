@@ -16,7 +16,11 @@ function updateConfig()
         template=$2
         uid="s_$site"
 
-        if ((${#uid} > 32 ))
+        # Existing site: keep its user, a shortened name is random and would differ
+        if test -d /home/sites/$site
+        then
+            uid="`stat -c %U /home/sites/$site`"
+        elif ((${#uid} > 32 ))
         then
             echo "Site name too long to map to uid/gid."
             uuid="`uuid -v1 | cut -f1 -d-`"
@@ -52,7 +56,7 @@ function updateConfig()
             fi
             if ! test -z "$PORT"
             then
-                TXT="Reserved $PORTSIZE ports ($PORT:$((PORT+PORTSIZE)))"
+                TXT="Reserved $((PORTSIZE+1)) ports ($PORT:$((PORT+PORTSIZE)))"
                 echo $TXT > $CONFDIR/ports.txt
                 echo $PORT > $PORTFILE
                 echo $TXT
@@ -62,9 +66,19 @@ function updateConfig()
             fi
         fi
 
+        # First port of the block, also when the script runs again
+        PORT="`sed -r -n 's/.*\(([0-9]+):[0-9]+\).*/\1/p' $CONFDIR/ports.txt`"
+
         if ! test -f $CONFDIR/nginx.conf
         then
-            sed "s/SITE_NAME/$site/g" $NGINX_TEMPL > $CONFDIR/nginx.conf.IN.1 > $CONFDIR/nginx.conf
+            sed "s/SITE_NAME/$site/g" $NGINX_TEMPL > $CONFDIR/nginx.conf
+            # External status page for 5xx errors, only if configured in /root/.rslcfg
+            if test -z "$STATUS_URL"
+            then
+                sed -i -r "s|^( *error_page .*STATUS_URL.*)$|#\\1|" $CONFDIR/nginx.conf
+            else
+                sed -i "s|STATUS_URL|$STATUS_URL|g" $CONFDIR/nginx.conf
+            fi
             rm -f $CONFDIR/nginx.conf.IN.*
         fi
 
@@ -100,8 +114,9 @@ EOF
 }
 
 echo
-if test $# -ge 2 && (! test -z "$1" || ! test -z "$2")
+if test $# -ge 2 && ! test -z "$1" && ! test -z "$2"
 then
+        checkSiteName "$1"
         NGINX_TEMPL="$TEMPLPATH/nginx-site-$2.template"
         if ! test -f "$NGINX_TEMPL"
         then

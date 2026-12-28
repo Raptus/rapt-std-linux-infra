@@ -15,14 +15,14 @@ function createFTP()
         return
     fi
 
-    if ! test -z "`pure-pw list | grep $ftpuser`"
+    if cut -f1 -d: /etc/pure-ftpd/pureftpd.passwd | grep -qxF -- "$ftpuser"
     then
         echo "FTP account $ftpuser already exists." >>/dev/stderr
         echo "Aborting."
         return
     fi
 
-    if ! test -z "`pure-pw list | grep $site`"
+    if ! test -z "`awk -F: -v dir="/home/sites/$site/" 'index($6 "/", dir) == 1' /etc/pure-ftpd/pureftpd.passwd`"
     then
         echo "FTP account for site $site already exists." >>/dev/stderr
         echo "Aborting."

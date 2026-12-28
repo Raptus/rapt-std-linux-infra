@@ -14,7 +14,7 @@ systemctl enable mariadb.service >> $LOGFILE 2>&1
 systemctl start mariadb.service >> $LOGFILE 2>&1
 
 MPASS="`pwgen $PWGENOPTS`"
-TFILE="`mktemp -u -t`"
+TFILE="`mktemp`"
 cat > $TFILE << EOF
 use mysql;
 delete from user where host != 'localhost' and host != '127.0.0.1';
@@ -27,12 +27,13 @@ EOF
 mysql -h localhost -u root < $TFILE
 rm $TFILE
 
+touch /root/.my.cnf
+chmod u=+rw,go= /root/.my.cnf
 cat > /root/.my.cnf << EOF
 [client]
 user=dbadmin
 password=$MPASS
 EOF
-chmod u=+rw,go= /root/.my.cnf
 
 passwordInfo "MySQL" "dbadmin" "$MPASS" "localhost:3306"
 

@@ -14,10 +14,10 @@ hostnamectl set-hostname hostname.domain.tld
 echo "ADMIN_EMAIL=admin@example.com" >> /root/.rslcfg
 
 # 2. Bootstrap
-bash <(curl -s https://raw.githubusercontent.com/Raptus/raptus-std-linux/master/kickstart-standard-linux.sh)
+bash <(curl -s https://raw.githubusercontent.com/Raptus/rapt-std-linux-infra/master/kickstart-standard-linux.sh)
 
-# 3. Reboot, then apply security standards
-# https://github.com/Raptus/raptus-linux-access
+# 3. Reboot, then secure the admin access (needs SSH_ADMIN_USER and SSH_KEYS_URLS in /root/.rslcfg)
+/root/scripts/rsl/std-linux/secure-access.sh
 
 # 4. Install application layer (choose one)
 /root/scripts/rsl/std-webserver-nginx/standard-webserver.sh       # Full LEMP stack

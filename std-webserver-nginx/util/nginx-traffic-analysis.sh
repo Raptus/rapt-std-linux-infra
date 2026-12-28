@@ -355,7 +355,7 @@ sort -t$'\t' -k1,1 -rn "$TMP/ua" | grep -iE "$BOT_PATTERNS" | head -"$TOP_N" \
 
 section "GEGENMASSNAHMEN (zum Kopieren ins Ticket)"
 echo "  IP blockieren (nginx)    : deny <IP>;   in server {} oder http {}"
-echo "  IP blockieren (Firewall) : shorewall reject <IP>   bzw. Cloudflare-Rule"
+echo "  IP blockieren (Firewall) : in der vorgelagerten Firewall (z.B. Azure NSG) oder WAF sperren"
 echo "  Rate-Limiting (nginx)    :"
 echo "    limit_req_zone \$binary_remote_addr zone=one:10m rate=30r/m;"
 echo "  Cache greift nicht?      : hoher MISS-Anteil oder viele dynamische \"-\""

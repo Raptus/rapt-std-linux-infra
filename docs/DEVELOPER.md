@@ -58,7 +58,9 @@ Every main script uses guards from `common.inc` to prevent misuse:
 | `checkInstall`     | Abort if not a supported Linux version                |
 | `checkHostname`    | Abort if hostname is not a FQDN                      |
 | `checkLockFile`    | Abort if script was already executed (lockfile exists)|
+| `setLockFile`      | Mark the script as started, call after `askConfirmation` |
 | `checkBootstrapped`| Abort if stage 1 was not completed                   |
+| `checkSiteName`    | Abort if a domain argument is empty or contains a path |
 
 Lock files are stored in `/var/rsl/lock/`. To re-run a script, delete its `.done` file.
 
@@ -84,7 +86,7 @@ standard-sysdefaults.inc    # dnf-automatic, GRUB, useradd
 standard-tuning.inc         # sysctl, network tuning
 ```
 
-After all parts, a machine-specific part (`machine-$TYPE.inc`) is sourced if it exists, allowing hardware-specific tuning (e.g. `machine-hyperv.inc`).
+After all parts, a machine-specific part (`machine-$TYPE.inc`) is sourced if it exists, allowing hardware-specific tuning. Currently there is none.
 
 **How to add a new part:**
 
@@ -105,9 +107,7 @@ configs/
 ├── etc-postfix/main.cf        → /etc/postfix/main.cf
 ├── etc-security/limits.conf   → /etc/security/limits.conf
 ├── etc-snmp/snmpd.conf        → /etc/snmp/snmpd.conf
-├── etc-sysctl.d/rsl-defaults.conf → /etc/sysctl.d/rsl-defaults.conf
-├── etc-fail2ban/              → /etc/fail2ban/ (manual setup)
-└── etc-shorewall/             → /etc/shorewall/ (manual setup)
+└── etc-sysctl.d/rsl-defaults.conf → /etc/sysctl.d/rsl-defaults.conf
 ```
 
 The naming convention is `etc-servicename` (hyphen instead of slash). The part script handles the copy, typically:
@@ -120,7 +120,7 @@ cp $STD_PATH/configs/etc-postfix/main.cf /etc/postfix/main.cf
 Config files may contain **placeholders** that are replaced by `sed` after copying. Common pattern:
 
 ```bash
-sed -r -i "s/(HOSTMASTER).*$/\1$ADMIN_EMAIL/g" /etc/snmp/snmpd.conf
+sed -r -i "s/HOSTMASTER/$ADMIN_EMAIL/g" /etc/snmp/snmpd.conf
 ```
 
 ## Module Dependencies
@@ -157,7 +157,7 @@ To add a new application layer module (like a hypothetical `std-mailserver`):
 3. Create a main installer script (e.g. `standard-mailserver.sh`) that:
    - Sources `common.inc`
    - Calls `checkBootstrapped` (ensures stage 1 is done)
-   - Calls `checkLockFile` (prevents re-runs)
+   - Calls `checkLockFile`, `askConfirmation` and `setLockFile` (prevents re-runs)
    - Sources its parts in dependency order
    - Calls `markAsDone` at the end
 4. Add its path constant to `common.inc`
@@ -171,6 +171,8 @@ Templates are used for per-site configuration (Nginx vhosts, PHP-FPM pools, etc.
 | `SITE_NAME`    | Domain name             |
 | `UID_NAME`     | Unix user (`s_domain`)  |
 | `PHPFPM_PORT`  | Allocated FPM port      |
+| `OUR_ALLOW_IPS`| `allow` lines from `OUR_IPS` |
+| `STATUS_URL`   | Status page; lines are commented out if not set |
 | `DB_NAME`      | Database name           |
 | `DB_USER`      | Database user           |
 | `DB_PASS`      | Generated password      |

@@ -11,6 +11,12 @@ then
 fi
 
 PHPVER="$1"
+if ! echo "$PHPVER" | grep -qE '^php[0-9]{2}$'
+then
+    echo "Invalid PHP version: $PHPVER (example: php84)" >>/dev/stderr
+    exit 1
+fi
+
 if test "`dnf -y -q search $PHPVER-php-fpm 2>&1 | grep 'No matches found for'`"
 then
     echo "Cannot find PHP package $PHPVER-php-fpm. Aborting ..."
@@ -47,8 +53,15 @@ dnf -y install \
     $PHPVER-php-xmlrpc \
     $PHPVER-php-zip >> /dev/null
 
-if [[ $PHPVER = *"php7"* ]]; then
+if echo "$PHPVER" | grep -q '^php7'
+then
     dnf -y install $PHPVER-php-recode >> /dev/null
+fi
+
+if ! test -x /opt/remi/$PHPVER/root/usr/sbin/php-fpm
+then
+    echo "ERROR: Installation of $PHPVER failed" >>/dev/stderr
+    exit 1
 fi
 
 ln -sfT /opt/remi/$PHPVER/root /opt/$PHPVER
@@ -58,7 +71,7 @@ ln -sfT /opt/remi/$PHPVER/root /opt/$PHPVER
 echo "### Setting up composer for $PHPVER"
 
 mkdir -p /opt/$PHPVER/opt/composer/bin
-cd /opt/$PHPVER/opt/composer/bin
+cd /opt/$PHPVER/opt/composer/bin || exit 1
 
 EXPECTED_CHECKSUM="$($PHPVER -r 'copy("https://composer.github.io/installer.sig", "php://stdout");')"
 $PHPVER -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
@@ -66,7 +79,7 @@ ACTUAL_CHECKSUM="$($PHPVER -r "echo hash_file('sha384', 'composer-setup.php');")
 
 if [ "$EXPECTED_CHECKSUM" != "$ACTUAL_CHECKSUM" ]
 then
-    >&2 echo "ERROR: Installation of PHP-$PHPVER failed: Invalid installer checksum"
+    >&2 echo "ERROR: Installation of $PHPVER failed: Invalid installer checksum"
     rm composer-setup.php
     exit 1
 fi

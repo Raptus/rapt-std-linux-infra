@@ -24,6 +24,7 @@ echo
 echo "### Standard setup for upstream proxy"
 echo "    Logfile: $LOGFILE"
 askConfirmation
+setLockFile
 
 echo "### Setting up basic structure"
 mkdir -p /home/archived
@@ -37,7 +38,6 @@ source $PRX_PATH/parts/standard-nginx.inc
 
 echo "### Setting up default/admin site $HNFULL"
 $PRX_PATH/scripts/create-site.sh $HNFULL default-admin-site >> $LOGFILE 2>&1
-admin_site_uid="`stat -c %U /home/sites/$site`"
 cp -Rp $PRX_PATH/admin-site/* /home/ADMIN-SITE/pub/httpdocs/
 DVP="`pwgen $PWGENOPTS`"
 htpasswd /home/sites/$HNFULL/auth/htpasswd admin $DVP

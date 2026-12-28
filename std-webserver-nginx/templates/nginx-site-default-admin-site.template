@@ -33,8 +33,6 @@ server {
     ### Primary location, matches probably last
     location / {
         return                  301 https://SITE_NAME$request_uri;
-OUR_ALLOW_IPS
-        deny                    all;
     }
 }
 
@@ -56,11 +54,25 @@ server {
         try_files               $uri $uri/ /index.html /index.php?$args =404;
     }
 
-    location /admin {
+    ### Keep ^~: it handles all requests below /admin in this block
+    location ^~ /admin {
 OUR_ALLOW_IPS
         deny                    all;
         auth_basic              "Restricted Admin Area";
         auth_basic_user_file    /home/sites/SITE_NAME/auth/htpasswd;
+
+        location ~ (/\.|~$) {
+            log_not_found       off;
+            deny                all;
+        }
+
+        location ~ \.php$ {
+            include             fastcgi_params;
+            fastcgi_pass        unix:/home/sites/SITE_NAME/run/php-fpm.sock;
+            fastcgi_temp_path   /home/sites/SITE_NAME/pub/tmp/fcgi 1 2;
+            fastcgi_param       SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param       HTTPS on;
+        }
     }
 
     ### Keep images and CSS in browser cache for as long as possible, to cut down on server load
@@ -75,7 +87,7 @@ OUR_ALLOW_IPS
         deny                    all;
     }
 
-    ### Prevent access to any files starting with a $ (usually temp files)
+    ### Prevent access to any files ending with a ~ (usually temp files)
     location ~ ~$ {
         log_not_found           off;
         deny                    all;
@@ -98,7 +110,10 @@ OUR_ALLOW_IPS
     ### Show "Not Found" 404 errors in place of "Forbidden" 403 errors, because
     ### forbidden errors allow attackers potential insight into your server's
     ### layout and contents
-    error_page                  403 = 404;
+    error_page                  403 =404 @notfound;
+    location @notfound {
+        return                  404;
+    }
 
     ### Enable these for custom error pages
 #    error_page                  403 /error-page/403.html;
@@ -110,8 +125,8 @@ OUR_ALLOW_IPS
 #    }
 
     ### These error pages must have properly set http headers!
-    error_page                  500 501 504 https://status.example.com/overload/;
-    error_page                  502 503 https://status.example.com/maintenance/;
+    error_page                  500 501 504 STATUS_URL/overload/;
+    error_page                  502 503 STATUS_URL/maintenance/;
 
     ### Uncomment next lines to enable maintenance mode
 #    if ($not-our-ips) {

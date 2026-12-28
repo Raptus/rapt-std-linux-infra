@@ -14,21 +14,25 @@ then
     exit
 fi
 
+# Dumps are for root only
+umask 077
 DUMPDIR="/home/backups/pgsql"
-DATABASES="`$PGBIN/psql -h localhost -U dbadmin -d template1 -t -A -F, -c '\l'`"
+HOUR="`date +%H`"
 
-test -d "$DUMPDIR" || mkdir -p "$DUMPDIR"
-for i in $DATABASES
+mkdir -p "$DUMPDIR"
+chmod u=rwx,go= "$DUMPDIR"
+
+$PGBIN/psql -h localhost -U dbadmin -d template1 -t -A -c 'select datname from pg_database where datallowconn' | while read -r db
 do
-    DB="`echo $i | cut -f1 -d,`"
-    if ! test $DB = "template0" && test -z "`echo $DB | grep =`"
+    # Write to a temporary file, so a failed dump never replaces a good one
+    DUMPFILE="$DUMPDIR/pgsql_`echo "$db" | tr '/' '_'`_dump_${HOUR}h.pgsql"
+    if $PGBIN/pg_dump -h localhost -U dbadmin --no-owner --no-privileges "$db" < /dev/null > "$DUMPFILE.tmp"
     then
-        DBE="`echo $DB | sed 's/\//_/'`"
-        DUMPFILE="$DUMPDIR/pgsql_"$DBE"_dump_`date +%H`h.pgsql"
-
-        #echo "Dumping $DB to $DUMPFILE"
-        $PGBIN/pg_dump -h localhost -U dbadmin --no-owner --no-privileges "$DB" > $DUMPFILE
-        gzip -9 --force --rsyncable $DUMPFILE
+        mv "$DUMPFILE.tmp" "$DUMPFILE"
+        gzip -9 --force --rsyncable "$DUMPFILE"
+    else
+        echo "ERROR: Dump of PostgreSQL database $db failed" >> /dev/stderr
+        rm -f "$DUMPFILE.tmp"
     fi
 done
 

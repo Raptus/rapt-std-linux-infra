@@ -3,7 +3,7 @@
 SBASE="/home/sites"
 OLDDIR="`pwd`"
 
-cd $SBASE
+cd $SBASE || exit 1
 for site in *
 do
     echo "Processing $site ... "

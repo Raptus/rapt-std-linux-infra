@@ -1,5 +1,7 @@
 #!/bin/bash
 
+source /root/scripts/rsl/common.inc
+
 function setChmod()
 {
     if ! test -d $1
@@ -14,6 +16,7 @@ function setChmod()
 function resetSiteRights()
 {
     site=$1
+    checkSiteName "$site"
 
     if ! test -d "/home/sites/$site"
     then
@@ -88,10 +91,11 @@ else
     fi
 
     OLDDIR="`pwd`"
-    cd /home/sites
+    cd /home/sites || exit 1
     for site in *
     do
-        resetSiteRights $site
+        # Subshell: an invalid entry like lost+found must not stop the loop
+        ( resetSiteRights "$site" )
     done
     cd $OLDDIR
 fi

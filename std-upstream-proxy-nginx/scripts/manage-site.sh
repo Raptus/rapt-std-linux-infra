@@ -28,7 +28,7 @@ function disableSite()
         rm -f /etc/nginx/sites-enabled/$site.conf
         systemctl reload nginx.service
         $PRX_PATH/scripts/update-static.sh
-        echo "Nginx configuration for $site enabled"
+        echo "Nginx configuration for $site disabled"
     fi
 }
 
@@ -38,11 +38,9 @@ function deleteSite()
     uid="`stat -c %U /home/sites/$site`"
 
     echo "The site $site will be deleted, if you confirm now"
-    if $ASK; then
-        echo "Are you sure? [y/n] "
-        read YESNO
-        test "$YESNO" = "y" || { echo "Deletion aborted!"; exit 1; }
-    fi
+    echo "Are you sure? [y/n] "
+    read YESNO
+    test "$YESNO" = "y" || { echo "Deletion aborted!"; exit 1; }
     echo
 
     if test -L /etc/nginx/sites-enabled/$site.conf
@@ -70,13 +68,22 @@ function deleteSite()
 function archiveSite()
 {
     site=$1
-    tstamp="`date +%Y%m%d`"
+    tstamp="`date +%Y%m%d-%H%M%S`"
     archf="/home/archived/$site-$tstamp.tar.gz"
     olddir="`pwd`"
     cd /home/sites
 
-    echo -n "Archiving $sites to tarball $archf ... "
-    tar cpfz /home/archived/$site-$tstamp.tar.gz $site
+    echo -n "Archiving $site to tarball $archf ... "
+    # Never delete the site if the archive is incomplete
+    # (tar returns 1 if a log file grew while reading, that is not an error)
+    ( umask 077; tar cpfz "$archf.part" "$site" )
+    if test $? -gt 1 || ! gzip -t "$archf.part"
+    then
+        rm -f "$archf.part"
+        echo "Archiving failed. The site has NOT been deleted." >>/dev/stderr
+        exit 1
+    fi
+    mv "$archf.part" "$archf"
     echo "done"
 
     echo
@@ -85,8 +92,9 @@ function archiveSite()
 
 
 echo
-if test $# -ge 2 && (! test -z "$1" || ! test -z "$2")
+if test $# -ge 2 && ! test -z "$1" && ! test -z "$2"
 then
+    checkSiteName "$1"
     if ! test -d /home/sites/$1
     then
         echo "Site $1 does not exist." >>/dev/stderr
