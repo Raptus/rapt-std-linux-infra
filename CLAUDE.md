@@ -44,7 +44,7 @@ Each module (`std-linux`, `std-webserver-nginx`, `std-upstream-proxy-nginx`) fol
 
 | Path                          | Purpose                              |
 |-------------------------------|--------------------------------------|
-| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, STATUS_URL, SNMP_COMMUNITY, SSH_ADMIN_USER, SSH_KEYS_URLS) |
+| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, FIREWALL_ALLOW, STATUS_URL, SNMP_COMMUNITY, SSH_ADMIN_USER, SSH_KEYS_URLS) |
 | `/root/generated-passwords.txt` | Generated credentials (mode 600)   |
 | `/var/rsl/lock/*.done`        | Execution lock files (prevent re-runs) |
 | `/var/rsl/log/`               | Timestamped execution logs           |

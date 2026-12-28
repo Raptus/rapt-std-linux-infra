@@ -20,7 +20,7 @@ fi
 installPackages acpid bzip2 pwgen bind-utils ghostscript htop nano nmap nload cifs-utils \
                net-tools nfs-utils psmisc $PYTHON_DEVEL rsync screen tmux ftp \
                symlinks telnet traceroute tree unzip dnf-utils sysstat vim vim-common \
-               wget whois readline-devel openssl openssl-devel bash-completion pciutils virt-what
+               wget whois readline-devel openssl openssl-devel bash-completion pciutils virt-what nftables ethtool
 
 echo "### Setting up environment"
 \cp -f $STD_PATH/configs/.bashrc /root/
@@ -47,6 +47,8 @@ systemctl disable kdump.service >> $LOGFILE 2>&1
 systemctl disable nfs-client.target >> $LOGFILE 2>&1
 systemctl disable gssproxy.service >> $LOGFILE 2>&1
 systemctl disable firewalld.service >> $LOGFILE 2>&1
+systemctl stop firewalld.service >> $LOGFILE 2>&1
+source $STD_PATH/parts/standard-firewall.inc
 
 dnf -y remove polkit polkit-pkla-compat >> $LOGFILE 2>&1
 chmod o=+r /usr/lib/systemd/system/auditd.service
