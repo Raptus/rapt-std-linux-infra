@@ -69,10 +69,25 @@ This installs base packages, configures security, SSH, mail, monitoring, and sys
 
 ### Step 4: Security Hardening
 
-Apply Raptus security standards:
-```shell
-# Follow instructions at https://github.com/Raptus/raptus-linux-access
+Add the admin user and the sources of the central public keys to `/root/.rslcfg` (values: see internal documentation):
 ```
+SSH_ADMIN_USER=<username>
+SSH_KEYS_URLS=https://<host>/<keyfile>[,https://<host>/<keyfile>]
+```
+
+Then run interactively, and keep the session open until the script has finished:
+```shell
+/root/scripts/rsl/std-linux/secure-access.sh
+```
+
+The script:
+- creates the admin user (you set the password; it is not stored on the server) and allows `sudo su` with password
+- replaces the user's `authorized_keys` with the central keys, refreshed daily via `/etc/cron.d/rsl-admin-keys`. If a source fails or delivers invalid keys, the existing keys stay in place
+- disables SSH root login and SSH password authentication for **all** users in `/etc/ssh/sshd_config.d/00-rsl-access.conf`
+- asks you to test the login in a second terminal, before and after the change. If the second test fails, the SSH settings are rolled back
+- moves existing root `authorized_keys` and cloud-init sudo rules to `/var/rsl/state/secure-access/`
+
+Afterwards change the root password and save it in the password manager. The script can be run again at any time.
 
 ### Step 5: Application Layer
 
@@ -108,6 +123,15 @@ This installs PostgreSQL (service disabled by default) and enables the hourly du
 ```
 
 ## Day-to-Day Operations
+
+### Restricting Deployment Keys
+
+`/home/restricted/scripts/ssh-deployment-verify.sh` limits an SSH key of a site user to the known deployment commands. In `/home/sites/<domain>/.ssh/authorized_keys`:
+```
+restrict,command="/home/restricted/scripts/ssh-deployment-verify.sh" ssh-ed25519 AAAA...
+```
+Rejected commands are logged to syslog (tag `ssh-deployment-verify`). Database passwords may only contain letters, digits and `-_.,:@%+=/`.
+
 
 All scripts are located at `/root/scripts/rsl/`. The examples below use the webserver module. For the proxy module, replace `std-webserver-nginx` with `std-upstream-proxy-nginx`.
 

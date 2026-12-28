@@ -12,7 +12,7 @@ The repo is deployed to `/root/scripts/rsl` on target servers via `kickstart-sta
 
 ### Two-Stage Bootstrap
 
-1. **Base system** (`std-linux/bootstrap.sh` → `bootstrap-rocky.sh`): Installs packages, configures security (SSH, Fail2Ban, Shorewall), mail (Postfix), monitoring (SNMP), and system tuning. Requires a reboot after completion.
+1. **Base system** (`std-linux/bootstrap.sh` → `bootstrap-rocky.sh`): Installs packages, configures security (SSH, Fail2Ban, Shorewall), mail (Postfix), monitoring (SNMP), and system tuning. Requires a reboot after completion. Then run `std-linux/secure-access.sh` (interactive): admin user, central SSH keys, no root/password login via SSH.
 2. **Application layer** (choose one):
    - `std-webserver-nginx/standard-webserver.sh` — LEMP stack (Nginx + PHP + MariaDB + Memcached). PostgreSQL is **not** installed here; install it on request via `std-webserver-nginx/util/install-postgresql.sh`.
    - `std-upstream-proxy-nginx/standard-webproxy.sh` — reverse proxy only (Nginx + Memcached, no PHP/DB)
@@ -44,7 +44,7 @@ Each module (`std-linux`, `std-webserver-nginx`, `std-upstream-proxy-nginx`) fol
 
 | Path                          | Purpose                              |
 |-------------------------------|--------------------------------------|
-| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, ENABLE_FIREWALL) |
+| `/root/.rslcfg`               | Master config (ADMIN_EMAIL, OUR_IPS, ENABLE_FIREWALL, SSH_ADMIN_USER, SSH_KEYS_URLS) |
 | `/root/generated-passwords.txt` | Generated credentials (mode 600)   |
 | `/var/rsl/lock/*.done`        | Execution lock files (prevent re-runs) |
 | `/var/rsl/log/`               | Timestamped execution logs           |

@@ -33,6 +33,7 @@ echo "### Setting up basic structure"
 mkdir -p /home/archived
 mkdir -p /home/sites
 mkdir -p /home/restricted/{scripts,logs,temp}
+install -m 0755 -o root -g root $WEB_PATH/scripts/ssh-deployment-verify.sh /home/restricted/scripts/
 
 # ATTENTION: Dependencies!!!
 source $WEB_PATH/parts/standard-webserver.inc
